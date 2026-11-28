@@ -10,21 +10,21 @@ Written for game version **1.17.1** (Shadow of the Erdtree included) and the
 [Elden Ring Reforged](https://www.nexusmods.com/eldenring/mods/11542) output all work as input, so you
 can stack this on top of them.
 
-> **What's new in v1.0.14** — **nits on the shops DLL.** The manifest is now written as content (not a
+> **What's new in v1.0.15** — **polish and honest descriptions.** The bottom bar no longer shifts when
+> the status text changes, armour stat variants sit with the armour options and work when *Different
+> stats on every pickup* is on, partial somber blocks are completed with both Ash gates opened, and
+> requirement spread keeps daggers cheap while colossals stay demanding. Enemy drops are **additive by
+> default** (`--enemy-drop-mode add|replace`), boss multipliers start off, and the English tooltips
+> were rewritten against the code. Full notes in the [Changelog](#changelog).
+
+> **Previously in v1.0.14** — **nits on the shops DLL.** The manifest is now written as content (not a
 > report), bound to the regulation **actually written**, so `--no-reports` still ships it and a stale
 > pair cannot match. The ini parser handles `enabled = 0 ; comment`, the bind test checks the FNV hash,
 > and dead constants went away. Full notes in the [Changelog](#changelog).
 
-> **Previously in v1.0.13** — **periodic shops DLL (staged).** `--random-shop-stock` now writes
-> `shops_periodic.txt`; the optional `shops_periodic.dll` parses it and ticks every 15 minutes
-> (ini-configurable), installable with the GUI's **Install shops DLL** button. The in-memory write is
-> intentionally gated behind an AOB probe and stays inert until verified — see
-> [DEVELOPMENT.md](DEVELOPMENT.md#runtime-mod-shops-periodic). Full notes in the
-> [Changelog](#changelog).
-
 **Nothing is switched on when it starts.** You tick what you want, every control explains itself on
 hover, options that cannot be used are greyed out, and the window remembers its size, its paths and
-every setting. Current version: **1.0.14**, last updated **2026-11-27**.
+every setting. Current version: **1.0.15**, last updated **2026-11-29**.
 
 ```
 Files and output
@@ -727,6 +727,31 @@ game's own `oo2core_6_win64.dll` that the user already has.
   redistribute the game's files or DLL.
 
 ## Changelog
+
+**1.0.15** — 2026-11-29 — **polish, additive drops and honest tooltips.** The window's bottom row is a
+fixed four-column grid, so a long status message can no longer push the run buttons off the edge; long
+messages are shortened with an ellipsis and keep their full text on hover. *Extra stat variants per
+armour piece* and *Which armour stats vary* moved to **Armour and talismans**, are enabled by *Different stats on
+every pickup*, and say so when the count is blank. `--somber-infusable` now completes partially patched
+blocks (the Sword of Milos pattern) without replacing existing ids, and clears `disableGemAttr` as well
+as setting `gemMountType`. `--req-mode` uses tier-relative bands over 1–4 attributes instead of lifting
+every row to a 12/20/40 floor: on a synthetic dagger fixture the wild median fell from 60 to 30 while a
+colossal stayed at 59. Boss HP and rune scaling now have an off-by-default `--boss-scale` switch; its
+child values are neutralised in the engine when it is off, while old command lines keep working.
+
+`--random-enemy-drops` is now additive by default: `--enemy-drop-mode add` appends dice after a lot and
+never writes a vanilla row, while `replace` keeps the old behaviour and is pinned explicitly on the
+built-in presets and migrated saved ones. On the installed ERR regulation, 0 of 7,258 vanilla rows
+changed, 3,318 dice were appended at the default 3 rolls, and the compressed output was 2,314,032 bytes
+with 45,264 bytes to spare under the game's limit. Lots with no free id are reported, never evicted;
+guaranteed, one-time and key-item drops stay untouched.
+
+The English hover text was audited against the code: 22 tooltips were rewritten, the missing
+`goods_name_gaps` tip was added, and the pack gate now requires a real English tip with two paragraphs
+for every option — 108 of 108 are covered. The new option labels were added to all 13 language packs;
+a full prose translation refresh is still pending. `DEVELOPMENT.md` documents how the three optional
+DLLs coexist, and both Nexus descriptions were regenerated. The local gate passes with 20,436 logic and
+325 synthetic checks; in-game behaviour of the DLL hooks and the longer drop lots remains unverified.
 
 **1.0.14** — 2026-11-27 — **nits.** `shops_periodic.txt` is written as content after compression and
 bound to the written regulation's bytes (so `--no-reports` no longer drops it and the bind cannot
