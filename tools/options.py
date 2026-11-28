@@ -113,6 +113,9 @@ OPTIONS: tuple[Opt, ...] = (
     # --- loot: what drops, how good it is, and where it is found -----------------------------
     _o("random_enemy_drops", "--random-enemy-drops", group="loot",
        label="Randomize enemy drops"),
+    _o("enemy_drop_mode", "--enemy-drop-mode", kind="enum", default="add", group="loot",
+       choices=("add", "replace"), needs=("random_enemy_drops",),
+       label="How enemy drops change"),
     _o("enemy_drop_rolls", "--enemy-drop-rolls", kind="int", default=3, group="loot",
        needs=("random_enemy_drops",), metavar="N", label="Rolls per enemy"),
     _o("enemy_drop_chance", "--enemy-drop-chance", kind="int", default=25, group="loot",
@@ -237,11 +240,11 @@ OPTIONS: tuple[Opt, ...] = (
        needs=("random_armor_fresh",), default=True, label="Keep armor sets together"),
     _o("random_armor", "--random-armor", group="gear", label="Shuffle armor stats"),
     _o("random_talismans", "--random-talismans", group="gear", label="Shuffle talismans"),
-    _o("armor_variants", "--armor-variants", kind="int", default=0, metavar="N", group="loot",
-       label="Stat variants per armor piece", needs=("loot_variants",)),
-    _o("armor_variant_stats", "--armor-variant-stats", kind="groups", group="loot",
+    _o("armor_variants", "--armor-variants", kind="int", default=0, metavar="N", group="gear",
+       label="Extra stat variants per armour piece", needs=("loot_variants",)),
+    _o("armor_variant_stats", "--armor-variant-stats", kind="groups", group="gear",
        default="", items=("negation", "resistance", "poise", "weight"),
-       label="Which stats vary", needs=("armor_variants",)),
+       label="Which armour stats vary", needs=("loot_variants",)),
     _o("rarity_labels", "--rarity-labels", group="loot", label="Rarity labels in item names"),
 
     # --- enemies: health and runes ---------------------------------------------------------
@@ -259,14 +262,16 @@ OPTIONS: tuple[Opt, ...] = (
        needs=("random_runes",), label="Fewest runes"),
     _o("rune_max", "--rune-max", kind="int", default=None, group="drops",
        needs=("random_runes",), label="Most runes"),
+    _o("boss_scale_on", "--boss-scale", group="drops",
+       label="Scale boss HP and runes"),
     _o("boss_hp_scale", "--boss-hp-scale", kind="pair", default="1.0,1.0", group="drops",
-       label="Boss HP multiplier range"),
+       needs=("boss_scale_on",), label="Boss HP multiplier range"),
     _o("boss_rune_scale", "--boss-rune-scale", kind="pair", default="1.0,1.0", group="drops",
-       label="Boss rune multiplier range"),
+       needs=("boss_scale_on",), label="Boss rune multiplier range"),
     _o("couple_runes_to_hp", "--couple-runes-to-hp", group="drops", needs=("random_enemy_hp",),
        label="Couple runes to HP"),
     _o("boss_min_runes", "--boss-min-runes", kind="int", default=0, group="drops", metavar="N",
-       label="Boss rune threshold"),
+       needs=("boss_scale_on",), label="Boss rune threshold"),
 
     # --- consumables and buffs -------------------------------------------------------------
     _o("goods", "--goods", neg=("--no-goods",), default=False, group="goods",
@@ -396,6 +401,12 @@ def values_from_args(args) -> dict:
             values[key] = ()
         elif isinstance(values[key], str):
             values[key] = tuple(values[key].split(";"))
+    # Old command lines pass a boss range without the on/off switch (it did not exist yet).  An
+    # explicit scale flag is an unambiguous request to scale bosses, so carry those commands forward
+    # instead of silently leaving the new switch off in the preview and the saved preset.
+    if any(getattr(args, key, None) is not None
+           for key in ("boss_hp_scale", "boss_rune_scale", "boss_min_runes")):
+        values["boss_scale_on"] = True
     return values
 
 
@@ -549,6 +560,15 @@ def validate(values: dict) -> dict:
         if o.needs and not all(out.get(k) for k in o.needs):
             out[o.key] = o.default if o.kind == "bool" else out[o.key]
 
+    # The boss switch is an engine gate, not just a greyed-out widget: neutralise the child values
+    # as well, so a stale range in settings.json cannot scale bosses when the switch is off, and the
+    # boss threshold cannot silently change the loot curve.  Explicit CLI flags enable the switch in
+    # values_from_args(), so old command lines keep their effect.
+    if not out["boss_scale_on"]:
+        out["boss_hp_scale"] = (1.0, 1.0)
+        out["boss_rune_scale"] = (1.0, 1.0)
+        out["boss_min_runes"] = 0
+
     return out
 
 
@@ -568,7 +588,7 @@ def is_active(o: Opt, values: dict) -> bool:
 # a refinement of another option.  Everything else is a master switch, and at least one of them has to be
 # on for a run to change anything.
 _NOT_A_SWITCH = {"repack", "dry_run", "no_reports", "sell_prices", "keep_standard", "weptype",
-                 "no_weapon_names", "include_flasks", "include_remembrances"}
+                 "no_weapon_names", "include_flasks", "include_remembrances", "boss_scale_on"}
 
 
 def master_switches() -> tuple[Opt, ...]:
@@ -708,12 +728,16 @@ def argv_from_values(values: dict) -> list[str]:
                       ("couple_runes_to_hp", "--couple-runes-to-hp")):
         if values.get(key):
             a.append(flag)
-    for key, flag in (("boss_hp_scale", "--boss-hp-scale"), ("boss_rune_scale", "--boss-rune-scale")):
-        lo, hi = _pair(values.get(key), (1.0, 1.0))
-        if (lo, hi) != (1.0, 1.0):
-            a += [flag, f"{lo:g},{hi:g}"]
-    if values.get("boss_min_runes"):
-        a += ["--boss-min-runes", str(values["boss_min_runes"])]
+    # The child fields are greyed out until the switch is on.  Never emit their values while it is
+    # off: a stale range left in settings.json must not keep scaling bosses after the user unticked it.
+    if values.get("boss_scale_on"):
+        a.append("--boss-scale")
+        for key, flag in (("boss_hp_scale", "--boss-hp-scale"), ("boss_rune_scale", "--boss-rune-scale")):
+            lo, hi = _pair(values.get(key), (1.0, 1.0))
+            if (lo, hi) != (1.0, 1.0):
+                a += [flag, f"{lo:g},{hi:g}"]
+        if values.get("boss_min_runes"):
+            a += ["--boss-min-runes", str(values["boss_min_runes"])]
     if values.get("random_loot_levels"):
         a.append("--random-loot-levels")
         # these three hang off --random-loot-levels, not off --zone-loot-levels: the boss bonus and the
@@ -732,8 +756,12 @@ def argv_from_values(values: dict) -> list[str]:
     if values.get("loot_variants") and ash is not None and ash != "" \
             and ash != BY_KEY["ash_chance"].default:
         a += ["--ash-chance", str(ash)]
-    if values.get("armor_variants"):
+    if values.get("loot_variants") and values.get("armor_variants"):
         a += ["--armor-variants", str(values["armor_variants"])]
+    # The selected stats are a property of the loot-variants pass, not of the clone count, so they
+    # must be emitted even while the count is blank (0 = no clones yet).  Keeping them inside the
+    # count branch silently dropped a preset's choice on the dict -> argv -> dict round trip.
+    if values.get("loot_variants"):
         o = BY_KEY["armor_variant_stats"]
         have = _groups_value(values, "armor_variant_stats")
         if len(have) != len(o.items):
@@ -771,6 +799,7 @@ def argv_from_values(values: dict) -> list[str]:
                     a += [f"--{key.replace('_', '-')}", str(values[key])]
 
     if values.get("random_enemy_drops"):
+        _unless_default(a, values, "enemy_drop_mode", "--enemy-drop-mode")
         rolls = values.get("enemy_drop_rolls")
         # 0 (or an empty field) is the guaranteed mode: pass it explicitly so the round trip does not
         # silently turn it back into the table default of 3 rolls.

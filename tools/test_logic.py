@@ -132,6 +132,55 @@ def test_cap_total() -> None:
     check(weapons.cap_total({"int": 99}, 99) == {"int": 99}, "cap_total should keep a value equal to the cap")
 
 
+# --------------------------------------------------------------------------- requirement spread
+def test_draw_requirements() -> None:
+    """Requirements follow the weapon's own weight class instead of a global 60-point flat cap.
+
+    The old band lifted every row to a floor of 12/20/40 and split that budget by a single scaling
+    share, so a starter dagger could roll 60 Dexterity and all three modes looked alike on mid-tier
+    weapons.  A dagger must stay cheap, a colossal demanding, and the three modes must be distinct.
+    """
+    pool = {st: [5, 7, 9, 12, 18, 25, 40] for st in weapons.STATS}
+    dagger = [7, 13, 2, 0, 0]
+    colossal = [40, 0, 0, 22, 0]
+    zeros = [0] * 5
+    scale = [0.05, 0.75, 0.08, 0.07, 0.05]
+    medians: dict[str, int] = {}
+    big_medians: dict[str, int] = {}
+    zero_medians: dict[str, int] = {}
+    for mode in ("tight", "normal", "wild"):
+        totals: list[int] = []
+        zeros_totals: list[int] = []
+        big_totals: list[int] = []
+        for seed in range(80):
+            rng = random.Random(seed)
+            got = weapons.draw_requirements(rng, dagger, scale, pool, mode)
+            check(1 <= len(got) <= 4, f"req {mode}: {len(got)} attributes, want 1 to 4")
+            check(all(0 < v <= 60 for v in got.values()), f"req {mode}: out-of-range value in {got}")
+            check(sum(got.values()) <= 60, f"req {mode}: total {sum(got.values())} exceeds 60")
+            check(max(got.values()) <= 36, f"req {mode}: dagger got a late-game single requirement: {got}")
+            totals.append(sum(got.values()))
+            blank = weapons.draw_requirements(random.Random(seed), zeros, scale, pool, mode)
+            check(bool(blank), f"req {mode}: a zero-requirement row was left untouched")
+            check(sum(blank.values()) <= weapons.REQ_BANDS[mode][2],
+                  f"req {mode}: zero-row total {sum(blank.values())} exceeds its small cap")
+            zeros_totals.append(sum(blank.values()))
+            big = weapons.draw_requirements(random.Random(seed), colossal, scale, pool, mode)
+            check(sum(big.values()) <= 60, f"req {mode}: colossal total {sum(big.values())} exceeds 60")
+            big_totals.append(sum(big.values()))
+        medians[mode] = sorted(totals)[len(totals) // 2]
+        big_medians[mode] = sorted(big_totals)[len(big_totals) // 2]
+        zero_medians[mode] = sorted(zeros_totals)[len(zeros_totals) // 2]
+        check(big_medians[mode] > zero_medians[mode],
+              f"req {mode}: a colossal ({big_medians[mode]}) is no more demanding than an unused row "
+              f"({zero_medians[mode]})")
+        one = weapons.draw_requirements(random.Random(11), dagger, scale, pool, mode)
+        check(one == weapons.draw_requirements(random.Random(11), dagger, scale, pool, mode),
+              f"req {mode}: the same seed gave different requirements")
+    check(medians["tight"] < medians["normal"] < medians["wild"],
+          f"requirement modes collapsed into one band: {medians}")
+
+
 # --------------------------------------------------------------------------- new_prices conservation
 def test_new_prices() -> None:
     rng = random.Random(7)
@@ -779,6 +828,40 @@ def _argv_dict() -> dict:
     d.update({"input": "in.bin", "output": "out/regulation.bin", "repack": False,
               "dry_run": False, "simulate": None})
     return d
+
+
+def test_drop_mode_migration() -> None:
+    """A saved preset from before --enemy-drop-mode must keep replace, not inherit add."""
+    from ui.app import migrate_saved
+
+    check(migrate_saved({"random_enemy_drops": True}).get("enemy_drop_mode") == "replace",
+          "legacy saved drops did not migrate to replace mode")
+    check(migrate_saved({"random_enemy_drops": False}) == {"random_enemy_drops": False},
+          "migration invented a mode for a run with enemy drops off")
+    check(migrate_saved({"random_enemy_drops": True, "enemy_drop_mode": "add"})["enemy_drop_mode"] == "add",
+          "migration overwrote an explicit mode")
+
+
+def test_gated_boss_values_and_blank_count() -> None:
+    """The boss switch is an engine gate now, and armour stats must survive a blank count."""
+    stale = options.validate(dict(_argv_dict(), boss_hp_scale=(1.5, 2.0), boss_rune_scale=(0.5, 1.5),
+                                  boss_min_runes=9000))
+    check(stale["boss_scale_on"] is False and stale["boss_hp_scale"] == (1.0, 1.0)
+          and stale["boss_rune_scale"] == (1.0, 1.0) and stale["boss_min_runes"] == 0,
+          f"boss values survived with the switch off: {stale}")
+    argv = options.argv_from_values(stale)
+    check("--boss-scale" not in argv and "--boss-hp-scale" not in argv and "--boss-min-runes" not in argv,
+          f"boss flags emitted with the switch off: {argv}")
+
+    d = dict(_argv_dict(), loot_variants=True, armor_variant_stats="weight")
+    v = options.validate(d)
+    argv = options.argv_from_values(v)
+    check("--armor-variant-stats" in argv and "weight" in argv,
+          f"armour stats lost with a blank clone count: {argv}")
+    check("--armor-variants" not in argv, f"a zero clone count emitted --armor-variants: {argv}")
+    back = options.validate(options.values_from_args(_ARGV_PARSER.parse_args(argv)))
+    check(back["armor_variant_stats"] == "weight",
+          f"armour stats round trip lost the selection: {back['armor_variant_stats']}")
 
 
 def _argv_value(o, d: dict):
@@ -1600,7 +1683,8 @@ def test_dropshuffle_protection() -> None:
 # --------------------------------------------------------------------------- main
 # Tests that run inside a frozen PyInstaller bundle: no subprocess, no game file, no DLL.
 # --self-test uses this to prove the bundle (modules + shipped data) is intact before shipping.
-SELF_TEST_FNS = (test_derangement, test_round_price, test_cap_total, test_new_prices,
+SELF_TEST_FNS = (test_derangement, test_round_price, test_cap_total, test_draw_requirements, test_new_prices,
+                 test_drop_mode_migration, test_gated_boss_values_and_blank_count,
                  test_dropshuffle_sets, test_dropshuffle_plan_fuzz, test_loot_zone_cap, test_loot_tiers,
                  test_erreg_roundtrip, test_erreg_malformed, test_erreg_writer, test_erreg_cap, test_zones,
                  test_argv_roundtrip, test_spell_stats_standalone, test_argv_fuzz, test_argv_pairs, test_backup, test_empty_pools,

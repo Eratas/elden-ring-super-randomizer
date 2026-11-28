@@ -61,4 +61,6 @@ T = {'ui:tip_command': '此窗口将执行的命令行。点击复制。', 'opt:
     'opt:random_dropped_shop_weapons:label': '武器店的随机武器',
     'opt:random_dropped_shop_weapons:tip': '重新抽取每家武器店(ShopLineupParam)的武器槽:每个槽每次都会出售不同的随机武器。\n\n每次运行重抽：每个商人槽卖的武器从世界武器池重新抽取，所以购买内容每次运行都变；如果世界有同一外观的不同行，出售的武器是不同的行。仅武器槽受影响；商店其他槽不变。\n\n示例：武器店每次出售不同的随机武器。风险：无。需要“敌人掉落的随机武器”。'
 , 'ui:install_shops_dll': "安装商店 DLL", 'ui:tip_install_shops_dll': "将可选的 shops-periodic DLL 复制到 Mod Engine 的 dll/offline 文件夹。shops_periodic.txt 必须放在 regulation.bin 旁边，间隔由 ini 设置。", 'ui:install_shop_body': "安装商店 DLL 到:\n{0}\n\n不修改任何游戏文件。", 'ui:install_shop_done': "商店 DLL 已安装。\n\n用 --random-shop-stock 生成，把 shops_periodic.txt 放在 regulation.bin 旁边，并在 shops_periodic.ini 中设置 every_minutes。",
-    'ui:groups_tip': '随机化{item}数值'}
+    'ui:groups_tip': '随机化{item}数值',
+    'opt:boss_scale_on:label': '调整 Boss 数值倍率', 'opt:boss_scale_on:tip': '启用 Boss 的生命与卢恩倍率以及卢恩阈值。\n\n默认关闭：下方三个输入框保持灰色，Boss 不会有任何变化。请先勾选，再输入类似 1.2,1.5 的范围；保持 1.0,1.0 不会改变任何数值。\n\n例如 1.5,2.0 会让 Boss 及其奖励变为原来的 1.5 到 2 倍。注意：对本来就耐打的 Boss 使用高倍率会导致战斗非常漫长。',
+    'opt:enemy_drop_mode:label': '敌人掉落变更方式', 'opt:enemy_drop_mode:tip': '选择把额外掷骰追加到原掉落表，还是重写整张表。\n\n追加（默认）不会改动任何原有行：物品、权重和一次性标记全部保留，掷骰写入该掉落组之后的新行。若该组一直延续到下一组、没有空闲编号，报告会记为不足，而不会删除原物品。替换保留旧行为：每个掉落组被填充、清空、截断，直到恰好达到指定掷骰数。\n\n例如想复现旧种子的掉落就选替换；想保留任务物品又让敌人更慷慨就选追加。注意：以追加模式重复运行会继续叠加掷骰。'}

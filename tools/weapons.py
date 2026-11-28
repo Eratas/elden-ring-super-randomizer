@@ -111,18 +111,24 @@ ONHIT_FIELDS = WEAPON_EFFECT_FIELDS[:3]
 HOLDER_FIELDS = WEAPON_EFFECT_FIELDS[3:]
 CRIT_VALUES = (0, 10, 20, 30, 40, 50, 60)                   # throwAtkRate: critical = 100 + value
 REQ_MAX = 60                         # attribute requirements never exceed this, singly or summed
-# Requirement bands per mode: (multiplier band for the attributes the weapon already needs, the range a
-# brand-new attribute may add, the floor of the total cap, the total cap as a multiple of the weapon's own
-# vanilla total).  Tying the roll to the weapon's own profile is what keeps a dagger a dagger: the old
-# global pool could hand a starter dagger 50 Int.
+# Requirement bands per mode:
+#   [0] multiplier for an attribute the weapon already required,
+#   [1] range for an attribute it did not require,
+#   [2] small total cap for rows that vanilla left at zero (they must still become playable),
+#   [3] total cap as a multiple of the weapon's own vanilla total,
+#   [4] chance of adding a scaling attribute the weapon never required.
+# The cap is relative to the weapon, not an absolute floor lifted onto every row: the old floor made a
+# dagger and a colossal both land near 60, and one-attribute scaling shares handed starter weapons a
+# single 60-point requirement.
 REQ_BANDS = {
-    "tight": ((0.75, 1.25), (1, 6), 12, 1.5, 0.08),
-    "normal": ((0.60, 1.60), (1, 10), 20, 1.8, 0.15),
-    "wild": ((0.40, 2.20), (1, 20), 40, 2.5, 0.25),
+    "tight": ((0.85, 1.15), (1, 4), 4, 1.40, 0.10),
+    "normal": ((0.70, 1.45), (1, 9), 8, 1.80, 0.25),
+    "wild": ((0.50, 2.00), (1, 18), 12, 2.50, 0.45),
 }
-# Each drawn requirement is a vanilla value of the same attribute (the non-zero proper* values of the base
-# rows, one per weapon); spells draw a whole vanilla INT / FAI / ARC set (spells.py).  No weighted tiers
-# since 2026-10-30; both share the sum cap below.
+# A drawn requirement usually starts from the weapon's own vanilla proper* value, multiplied by the
+# mode's band, and may instead use a vanilla value of that attribute from another weapon.  Spells draw
+# a whole vanilla INT / FAI / ARC set (spells.py).  No weighted tiers since 2026-10-30; both share the
+# sum cap below.
 REQ_TOTAL_MAX = REQ_MAX              # sum over all attributes; scaled down proportionally when above
 
 
@@ -138,6 +144,56 @@ def cap_total(req: dict, cap: int) -> dict:
     if tot <= cap:
         return req
     return {k: int(v * cap / tot) for k, v in req.items()}
+
+
+def draw_requirements(rng: random.Random, vanilla: list[int], scaling: list[float],
+                      pool: dict[str, list[int]], mode: str) -> dict[str, int]:
+    """Roll attribute requirements that stay in the weapon's own weight class.
+
+    Requirements still follow scaling, but they are drawn from the vanilla values of each attribute
+    instead of from one scaling share: a starter weapon keeps single-digit or low-teen values, a
+    late-game weapon keeps its high ones, and every mode has a real spread.  The total cap is a
+    multiple of the weapon's vanilla total so modes differ without flattening the whole table.
+    """
+    band = REQ_BANDS[mode]
+    present = [i for i, v in enumerate(vanilla) if v > 0]
+    ranked = sorted(range(len(STATS)), key=lambda i: scaling[i], reverse=True)
+    chosen: set[int] = {ranked[0]}
+    if len(ranked) > 1 and rng.random() < 0.65:
+        chosen.add(ranked[1])
+    if present:
+        chosen.add(rng.choice(present))          # always keep one of the weapon's own requirements
+        if rng.random() < 0.55:
+            chosen.add(rng.choice(present))      # a second one, when the weapon had several
+    if rng.random() < band[4]:
+        chosen.add(rng.choice(range(len(STATS))))  # small chance of a wholly new requirement
+    if len(chosen) > 4:
+        chosen = set(rng.sample(sorted(chosen), 4))
+
+    vanilla_total = sum(vanilla)
+    cap = min(REQ_MAX, max(band[2], round(vanilla_total * band[3]))) if vanilla_total else band[2]
+    per_attr = min(REQ_MAX, max(12, round(cap * 0.6)))
+    out: dict[str, int] = {}
+    for i in sorted(chosen):
+        st = STATS[i]
+        if vanilla[i]:
+            base = vanilla[i] if rng.random() < 0.7 or not pool.get(st) else rng.choice(pool[st])
+            value = base * rng.uniform(*band[0])
+        elif pool.get(st) and vanilla_total and rng.random() < 0.7:
+            # A scaling stat the weapon never required is still drawn from the game's own values;
+            # the small band[1] range is for rows vanilla left completely empty.
+            value = rng.choice(pool[st]) * rng.uniform(*band[0]) * 0.6
+        else:
+            value = rng.uniform(*band[1])
+        out[st] = max(1, min(per_attr, int(round(value))))
+    if sum(out.values()) > cap:
+        out = cap_total(out, cap)
+        # cap_total floors every value, which can leave a drawn attribute at 0.  Give the spare
+        # units back to the largest values instead of forcing every attribute up past the cap.
+        spare = cap - sum(out.values())
+        for st in sorted(out, key=lambda s: out[s], reverse=True)[:spare]:
+            out[st] += 1
+    return out
 
 
 def _weighted_sample(rng: random.Random, items, weights, k: int) -> list:
@@ -301,25 +357,42 @@ class Weapons:
         # a vanilla / Reforged table always has a Longsword; fall back to the first base row so a
         # table that lacks one still works instead of raising StopIteration from next()
         clean_ref = next((b for b in self.bases() if self.names.get(b) == "Longsword"), self.bases()[0])
-        lines = ["# somber/unique weapons made infusable (12 affinity rows added, gemMountType=2)",
+        lines = ["# somber/unique weapons made infusable (missing affinity rows completed, "
+                 "gemMountType=2, disableGemAttr=0)",
                  "# weapon  <-  stats derived from reference weapon"]
         for b in self.bases():
             wt = self.orig_type[b]
-            if wt not in INFUSABLE_TYPES or len(self.variants(b)) != 1 or not self.named(b):
+            have = self.variants(b)
+            # A full block is already infusable (and re-adding rows would raise).  More than one but
+            # fewer than thirteen rows means a partially patched somber weapon - Sword of Milos in
+            # Reforged has a base and a Blood row - so complete the block instead of skipping it.
+            # Doing this leaves the existing ids untouched: old saves keep pointing at a real row.
+            if wt not in INFUSABLE_TYPES or not 1 <= len(have) < 13 or not self.named(b):
                 continue
             base = W.by_id[b]
             if g(base, "materialSetId") == -1:
                 continue                                   # cannot be reinforced at all
             ref = refs.get(wt) or refs.get(REFERENCE_FALLBACK.get(wt, -1)) or clean_ref
             eff_ref = ref if all(g(W.by_id[ref], f) == -1 for f in EFFECT_SLOTS) else clean_ref
-            s(base, "gemMountType", 2)
+            added = 0
             for a in range(1, 13):
+                if b + a * 100 in W.by_id:
+                    continue                               # an existing affinity keeps its own numbers
                 new = W.add_row(b + a * 100, base)
+                added += 1
                 self._synthesize(new, base, W.by_id[ref], W.by_id[ref + a * 100],
                                  W.by_id[eff_ref], W.by_id[eff_ref + a * 100])
                 if g(base, "sortId") != -1:
                     s(new, "sortId", g(base, "sortId") + SORT_DELTA[a])
-            lines.append(f"{b:>9}  {self.names[b]:<40} <-  {self.names.get(ref, ref)}")
+            # Both gates matter: gemMountType allows a gem, disableGemAttr forbids changing its
+            # attribute.  The old pass only set the first and copied the second into every clone,
+            # which left even freshly added rows somber-style in game.
+            for a in self.variants(b):
+                row = W.by_id[b + a * 100]
+                s(row, "gemMountType", 2)
+                if "disableGemAttr" in W.pd:
+                    s(row, "disableGemAttr", 0)
+            lines.append(f"{b:>9}  {self.names[b]:<40} <-  {self.names.get(ref, ref)}  (+{added} rows)")
         lines.insert(0, f"# {len(lines) - 2} weapons")
         return lines
 
@@ -1169,10 +1242,12 @@ class Weapons:
                          draw Dexterity too, although the Heavy reinforce table multiplies its rate by
                          0, so that share of the budget shows and does nothing); crossbows switch to
                          the regular / somber reinforce type so their scaling rates are not 0.
-           requirements: every scaling attribute (and 15% of the others) draws a vanilla value of that
-                         attribute: the non-zero proper* values of the base rows (one per weapon, the
-                         affinity rows repeat them), so common values come up as often as in the game;
-                         when the sum exceeds 60 all values are scaled down proportionally.
+           requirements: 1-4 attributes follow the strongest scaling stats, the weapon's own vanilla
+                         requirements and a small chance of a new one. Each draws from the vanilla
+                         values of that attribute (one per base row), multiplied by a band chosen by
+                         --req-mode; the total is capped at a multiple of the weapon's own vanilla
+                         total, so a dagger stays a dagger and a colossal stays demanding. Rows that
+                         vanilla left at zero get a small capped spread instead of staying untouched.
            effects:      0-2 status build-ups (bleed, poison, scarlet rot, frost, sleep, madness) from
                          the SpEffect ids vanilla weapons use; rows whose reinforce type raises an effect
                          with the upgrade level (vanilla Blood / Poison / Cold) always carry a growing
@@ -1203,6 +1278,16 @@ class Weapons:
                 "atk": [g(row, f"attackBase{e}") for e in ELEMENTS],
                 "stamina": g(row, "attackBaseStamina"), "poise": g(row, "saWeaponDamage"),
                 "corr": sum(g(row, f"correct{st}") for st in STATS)})
+        # Vanilla requirement values per attribute, one non-zero value per base row.  Captured before
+        # any row is rewritten so the draw follows the game's own distribution, not the new rolls.
+        req_pool: dict[str, list[int]] = {st: [] for st in STATS}
+        if "requirements" in groups:
+            for b in sorted({b for b, _ in targets}):
+                row0 = W.by_id[b]
+                for st in STATS:
+                    v = g(row0, f"proper{st}")
+                    if v > 0:
+                        req_pool[st].append(v)
         stam_pool: dict[str, list[int]] = {}         # stat group -> vanilla light-attack costs, one per weapon
         if "stamina" in groups:
             Bh = self.reg.param("BehaviorParam_PC", erreg.load_paramdef(D / "BehaviorParam.xml"))
@@ -1312,28 +1397,16 @@ class Weapons:
                     n_aec += 1
                 s(row, "attackElementCorrectId", aid)
             # requirements ---------------------------------------------------------
-            # The old pass rolled requirements from the row's vanilla profile and ignored what the
-            # scaling had just rolled, which could produce "30 Dexterity, S Intelligence".  Here the
-            # requirement is the scaling budget: only the attributes the weapon actually scales with
-            # get points, in proportion to their share, so the two pages always agree.
+            # Requirements follow the scaling that was just rolled, but are drawn from the game's
+            # own vanilla values per attribute instead of from one scaling share: the two pages
+            # still agree, without handing a starter weapon a single late-game requirement.
             if "requirements" in groups:
-                weights = list(scaling_weights)
-                if not any(weights):
-                    weights = [g(row, f"correct{st}") for st in STATS]   # scaling group switched off
-                tw = sum(weights)
-                if tw > 0:
-                    shares = [w / tw for w in weights]
-                    tier = max(sum(vanilla_req), REQ_BANDS[req_mode][2])
-                    budget = max(REQ_BANDS[req_mode][2],
-                                 min(REQ_MAX, round(tier * rng.uniform(0.9, REQ_BANDS[req_mode][3]))))
-                    raw = {st: (shares[i] * rng.uniform(0.85, 1.15) if shares[i] > 0.02 else 0.0)
-                           for i, st in enumerate(STATS)}
-                    total_share = sum(raw.values()) or 1.0
-                    req = {st: (max(1, round(budget * v / total_share)) if v else 0)
-                           for st, v in raw.items()}
-                    req = cap_total(req, REQ_MAX)
-                    for st in STATS:
-                        s(row, f"proper{st}", req[st])
+                # Only the drawn attributes keep a requirement; the others are cleared to 0.
+                # draw_requirements() reads the vanilla pool captured before the loop, so later
+                # rows cannot skew the distribution.
+                req = draw_requirements(rng, vanilla_req, list(scaling_weights), req_pool, req_mode)
+                for st in STATS:
+                    s(row, f"proper{st}", req.get(st, 0))
             # status build-ups -----------------------------------------------------
             if "effects" in groups:
                 self._assign_statuses(row, rng)

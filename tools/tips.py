@@ -58,7 +58,7 @@ TIPS: dict[str, str] = {
     ),
     "archives": (
         "The msg folder whose item text receives the new weapon names.\n\n"
-        "Making somber weapons infusable adds twelve affinity rows per weapon, and the game shows a "
+        "Making somber weapons infusable completes up to twelve affinity rows per weapon, and the game shows a "
         "placeholder for a row that has no name. The tool writes a name and a description for each new "
         "row into item_dlc02.msgbnd.dcx of the folder given here. Empty uses the English copy shipped "
         "with the tool; several folders can be given separated by semicolons, one per language.\n\n"
@@ -76,11 +76,14 @@ TIPS: dict[str, str] = {
         "reproduces a run while the input file and the options stay the same."
     ),
     "compression": (
-        "The codec used for the output: auto, kraken, zstd or leviathan.\n\n"
-        "kraken is the game's own Oodle format and needs oo2core_6_win64.dll. leviathan is Oodle's "
-        "stronger setting, a little smaller and a little slower. zstd needs no DLL and writes a file "
-        "about a third larger. auto uses kraken when the DLL is found and zstd when it is not.\n\n"
-        "Example: the same content measured 1.59 MB as kraken and 2.16 MB as zstd. Risk: a zstd file "
+        'The codec used for the output: auto, kraken, zstd or leviathan.'
+        "\n\n"
+        "kraken is the default and the game's own Oodle format; it needs oo2core_6_win64.dll. auto "
+        "picks kraken when that DLL is found and zstd when it is not. leviathan is Oodle's stronger "
+        'setting, a little smaller and a little slower. zstd needs no DLL and writes a file about a '
+        'third larger. The choice affects only the container, never the randomized tables.'
+        "\n\n"
+        'Example: the same content measured 1.59 MB as kraken and 2.16 MB as zstd. Risk: a zstd file '
         "can pass the game's 2,359,296-byte limit and be refused by the tool before writing."
     ),
     "compression_level": (
@@ -191,22 +194,34 @@ TIPS: dict[str, str] = {
         "Risk: any is untested in game; an item can play no animation or refuse to be used."
     ),
     "spells": (
-        "Shuffles what sorceries and incantations do.\n\n"
-        "Every Magic row that is a sorcery or an incantation receives another spell's effect, and both "
-        "kinds draw from one shared pool, so a glintstone spell can end up as a dragon communion "
-        "breath. Costs, requirements and animations stay on their own rows unless Randomize spell stats "
-        "is on as well.\n\n"
-        "Example: Glintstone Pebble heals, and a breath attack fires a glintstone shard. Risk: a spell "
-        "can end up with an effect that needs a hitbox its animation does not have."
+        'Shuffles which effect each sorcery and incantation casts.'
+        "\n\n"
+        'Every player spell keeps its id, name, icon and sorcery or incantation category and receives '
+        "another spell's complete effect bundle: the ten ref slots, FP and stamina costs, attribute "
+        'requirements, memory slots and effect flags. The cast animation travels with that bundle by '
+        "default, so the receiver plays the donor's motion; Use animation takes it from a second "
+        'donor. Both kinds draw from one shared pool, so a glintstone spell can become a '
+        'dragon-communion breath.'
+        "\n\n"
+        'Example: Glintstone Pebble heals and a breath attack fires a glintstone shard. Risk: an '
+        'effect can land on an animation whose hitbox it does not have, and the FP cost on the row '
+        'belongs to the donor. Randomize spell stats is a separate pass that overwrites those numbers '
+        'afterwards.'
     ),
     "spell_stats": (
-        "Redraws what every sorcery and incantation costs and requires.\n\n"
-        "Each spell receives new FP and stamina costs drawn in bands around the vanilla values, and the "
-        "Intelligence, Faith and Arcane requirement set of a random vanilla spell, capped at a 60-point "
-        "sum. The option stands alone: it runs with the effect shuffle off, and spells keep their own "
-        "effects and animations unless Shuffle spell effects is on.\n\n"
-        "Example: a comet that cost 40 FP and needed 60 Intelligence now costs 22 and needs 38. Risk: a "
-        "cheap, low-requirement spell can arrive very early in a run."
+        'Redraws what every sorcery and incantation costs and requires, independently of the effect '
+        'shuffle.'
+        "\n\n"
+        'FP is drawn from fixed weighted bands: 0 to 10 at 50%, 11 to 20 at 30%, 21 to 40 at 20%. '
+        'Stamina uses 0 to 20, 21 to 40 and 41 to 60 with the same weights; charged costs keep the '
+        "row's own charge-to-normal ratio. Intelligence, Faith and Arcane are copied as one vanilla "
+        'set from a random spell, scaled down proportionally if the sum exceeds 60, and every spell '
+        'takes exactly one memory slot. It runs on its own with Shuffle spell effects off; when both '
+        'are on, this pass runs after the effect shuffle and replaces the costs and requirements that '
+        'shuffle brought in.'
+        "\n\n"
+        'Example: a comet that cost 40 FP and needed 60 Intelligence now costs 22 FP and a vanilla '
+        '38/0/0 requirement set. Risk: a late-game requirement can sit on a cheap, early spell.'
     ),
 
     # ------------------------------------------------------------------ prices and shops
@@ -231,13 +246,16 @@ TIPS: dict[str, str] = {
         "Randomize what shops sell."
     ),
     "shop_stock_target": (
-        "Sets how many slots a filled-up small general shop gets.\n\n"
-        "With stock randomization on, small general shops are filled up to this target, so players see "
-        "that many sellable items instead of vanilla's roughly ten. Shops that already carry two or "
-        "more categories can reach it; merchant blocks bigger than the target are left alone. A zero "
-        "or negative target turns the fill off (individual slots are still rerolled when kinds are "
-        "selected). Default is 40.\n\n"
-        "Example: 60 gives a general shop a rotating stock of up to a minute of items."
+        'Sets how many slots a filled-up small general shop gets.'
+        "\n\n"
+        'With stock randomization on, small general shops are topped up to this target so players see '
+        "that many sellable items instead of vanilla's roughly ten. A shop needs at least four "
+        'eligible slots and two kinds of stock, and merchant blocks already at or above the target '
+        'are left alone; a zero or negative target turns the fill off while individual slots are '
+        'still rerolled. Default is 40.'
+        "\n\n"
+        'Example: 60 gives a general shop up to sixty sellable items. Risk: an unusually large shop '
+        'can show a stock no vanilla merchant had. Requires Randomize what shops sell.'
     ),
     "random_prices": (
         "Shuffles what shops charge.\n\n"
@@ -310,15 +328,19 @@ TIPS: dict[str, str] = {
         "of them on; use the individual options for that."
     ),
     "somber_infusable": (
-        "Gives somber and unique weapons the twelve affinities of an ordinary weapon.\n\n"
-        "A somber weapon has one row in the game, so it can never be infused and never carries an Ash "
-        "of War. This adds the missing Heavy, Keen, Quality, Magic, Fire, Lightning, Holy, Poison, "
-        "Blood, Cold, Occult and unique rows, copies the weapon's numbers into them and lets Ashes of "
-        "War be mounted. Each added row receives a name and a description in the item text archive "
-        "unless the text patch is turned off.\n\n"
-        "Example: a somber Longsword now exists as Heavy, Keen and Occult as well as Standard, and can "
-        "carry Lion's Claw. Risk: the rows are new ids, so a save made before the change does not know "
-        "them."
+        'Gives somber and unique weapons the twelve affinities of an ordinary weapon, and opens both '
+        'gates that block Ashes of War.'
+        "\n\n"
+        'A somber weapon normally has one row; a partially patched one may already have two or more. '
+        'The pass completes any block with 1 to 12 rows, keeps the ids an existing save already '
+        'points at and synthesises only the missing Heavy through Occult rows from a reference weapon '
+        'of the same type. It then sets gemMountType to 2 and clears disableGemAttr on every row: the '
+        'first flag allows a gem, the second still blocks changing its attribute. Weapons that cannot '
+        'be reinforced at all are left alone.'
+        "\n\n"
+        'Example: a somber Longsword becomes a 13-row block, can be Heavy or Occult and can carry '
+        "Lion's Claw. Risk: the added rows are new ids, so a save made before the change does not "
+        'know them.'
     ),
     "random_weapon_onhit_shuffle": (
         "Permutes the complete on-hit bundle between weapons of the same class.\n\n"
@@ -385,23 +407,33 @@ TIPS: dict[str, str] = {
         "weapon can roll better numbers than a high-tier one."
     ),
     "req_mode": (
-        "How far attribute requirements may move from the vanilla values: tight, normal or wild.\n\n"
-        "tight keeps a dagger in single figures and a greatsword in the dozens, so a looted weapon is "
-        "almost always usable by a character of the right level. normal is the widest band that still "
-        "respects the weapon's own tier. wild can put a starter weapon behind thirty points of "
-        "Strength. In every band the requirement follows the scaling that was drawn.\n\n"
-        "Example: tight gives a dagger 4 to 6 Strength and 7 to 11 Dexterity where it had 5 and 9. "
-        "Risk: wild can produce a weapon a character cannot use for a long time. Requires Randomize "
-        "weapon stats."
+        'How far weapon attribute requirements may move from vanilla: tight, normal or wild.'
+        "\n\n"
+        'Each weapon keeps one to four attributes: its strongest scaling stats, at least one it '
+        'already required when it had any, and sometimes a new one. Values usually start from the '
+        "weapon's own vanilla requirement and are multiplied by the mode's band - tight 0.85 to 1.15, "
+        'normal 0.70 to 1.45, wild 0.50 to 2.00 - with occasional vanilla values of that attribute '
+        "from other weapons. The total is capped at 1.4, 1.8 or 2.5 times the weapon's own vanilla "
+        'total, 60 at most, so a dagger stays cheap and a colossal stays demanding. Rows vanilla left '
+        'at zero get a small spread instead.'
+        "\n\n"
+        'Example: a dagger with 5 Strength and 9 Dexterity might roll about 5 and 9 on tight, or 7 '
+        'and 14 on wild; it will not reach 60 on either. Risk: wild can still put a good weapon '
+        'behind points the character does not have. Requires Randomize weapon stats.'
     ),
     "stat_groups": (
-        "Chooses which groups of weapon numbers are redrawn.\n\n"
-        "attack covers damage per element; guard covers damage negation and guard boost; requirements "
-        "covers the attribute minimums; scaling covers the letters and their weights; effects covers "
-        "critical, poise damage and status build-up; stamina covers the stamina cost multiplier. An "
-        "empty selection means all seven, and anything unticked stays exactly as the weapon had it.\n\n"
-        "Example: ticking attack and scaling only changes how a weapon hits, never what it asks for. "
-        "Requires Randomize weapon stats."
+        'Chooses which weapon numbers are redrawn.'
+        "\n\n"
+        'attack covers damage per element; guard covers damage negation and guard boost; requirements '
+        'covers the attribute minimums; scaling covers the letters and their weights; effects covers '
+        'critical, poise damage and status build-up; stamina covers the stamina cost multiplier. With '
+        'none ticked all six groups are rolled. A hidden seventh group, spells, is command-line only '
+        "(--stat-groups spells) and rerolls spell FP, stamina and requirements; the window's "
+        'Randomize spell stats switch does the same thing.'
+        "\n\n"
+        'Example: ticking attack and scaling only changes how a weapon hits, never what it asks for. '
+        'Risk: clearing every box does not mean change nothing - it means all six. Requires Randomize '
+        'weapon stats.'
     ),
     "stamina_rate": (
         "The range the stamina cost multiplier is drawn from.\n\n"
@@ -464,12 +496,14 @@ TIPS: dict[str, str] = {
         "movesets, set to bound."
     ),
     "keep_standard": (
-        "Affinity mode: leaves each weapon's own Standard row alone.\n\n"
-        "The weapon keeps its original moveset at +0 and only the twelve infused rows are randomized, "
-        "so a weapon found plain still feels like itself while its infusions are strange. Bound mode "
-        "always keeps Standard rows, so the option has no effect there.\n\n"
-        "Example: a Longsword at +0 swings normally, at Heavy it swings like a hammer. Requires Shuffle "
-        "movesets."
+        "Affinity mode: leaves each weapon's own Standard row alone."
+        "\n\n"
+        'The weapon keeps its original moveset at +0 and only the twelve infused rows are randomized, '
+        'so a weapon found plain still feels like itself while its infusions are strange. Bound, '
+        'weapon and bow movesets always override Standard rows, so the option has no effect there.'
+        "\n\n"
+        'Example: a Longsword at +0 swings normally, at Heavy it swings like a hammer. Risk: none; '
+        'this is a conservatism switch. Requires Shuffle movesets, set to affinity.'
     ),
     "shield": (
         "What shields may swap movesets with: shields, none or all.\n\n"
@@ -488,13 +522,17 @@ TIPS: dict[str, str] = {
         "Shuffle movesets."
     ),
     "weptype": (
-        "Makes the weapon type follow the moveset.\n\n"
-        "Each randomized row also takes the donor's weapon type. The smithing table reads that type to "
-        "decide which Ashes of War to list, so the list matches the animation the row actually got "
-        "instead of the weapon's old class. Damage and requirements are untouched.\n\n"
-        "Example: a row that swings like a hammer is listed as a hammer, so only hammer ashes appear. "
-        "Risk: the game's save checks have not been exercised against every type change, so mounting a "
-        "safe Ash before switching regulation.bin is prudent. Requires Shuffle movesets."
+        'Makes the weapon type the game sees follow the moveset.'
+        "\n\n"
+        "Each randomized row takes the donor's weapon type, so the smithing table lists Ashes that "
+        'animate with the animation the row actually has. This is automatic in weapon moveset mode; '
+        'in affinity and bound modes it is this option that turns the type change on. Bow and shield '
+        'types keep their own rules, so ammunition and blocking still work. Damage and requirements '
+        'are untouched.'
+        "\n\n"
+        'Example: a row that swings like a hammer is listed as a hammer, so only hammer ashes appear. '
+        "Risk: the game's save checks have not been exercised against every type change, so mounting "
+        'a safe Ash before switching regulation.bin is prudent. Requires Shuffle movesets.'
     ),
 
     # ------------------------------------------------------------------ armour and talismans
@@ -566,38 +604,57 @@ TIPS: dict[str, str] = {
 
     # ------------------------------------------------------------------ loot and drops
     "random_enemy_drops": (
-        "Replaces the contents of every enemy drop table with random loot from the game's own item "
-        "pools.\n\n"
-        "Each kill rolls a number of independent dice, and every die has its own chance of producing "
-        "an item, so a kill can give nothing, one item or several. Items are drawn from five weighted "
-        "categories (goods 40, weapons 25, armor 20, talismans 10, Ashes of War 5), a lot never repeats "
-        "an item it already rolled, and a row that awards a key item or a one-time flag drop is left "
+        "Gives every enemy extra random loot from the game's own item pools. By default the vanilla "
+        "drops stay where they are and the random dice are added after them.\n\n"
+        "Each added die has its own chance of producing an item, so a kill can give its usual loot, "
+        "nothing extra, or several extra items. Items are drawn from five weighted categories (goods "
+        "40, weapons 25, armor 20, talismans 10, Ashes of War 5), a lot never repeats an item it "
+        "already rolled in this pass, and one-time flag drops and rows with key items are left "
         "untouched. The pool is every item the input hands out somewhere: pickups, rewards, gifts, "
-        "shops and its own drop tables.\n\n"
-        "Example: 3 rolls at 10% give nothing on 73% of kills, one item on 24% and three items "
-        "occasionally; a lucky soldier can drop a sword, a pair of gauntlets and a grease at once. Risk: "
-        "a boss can drop something trivial, and the chance and rolls are the only knobs that control "
-        "it."
+        "shops and its own drop tables. Choose Replace in How enemy drops change for the old behaviour "
+        "that rewrites the vanilla rows.\n\n"
+        "Example: 3 rolls at 10% add nothing on 73% of kills, one item on 24% and three items "
+        "occasionally, on top of whatever the enemy already dropped. Risk: a boss can drop something "
+        "trivial, and a lot with no free id cannot take its extra dice (reported in drops.txt)."
+    ),
+    "enemy_drop_mode": (
+        "Whether extra dice are appended to a vanilla drop table or the table is rewritten.\n\n"
+        "The add mode (the default) writes nothing to the vanilla rows or slots: all original items, "
+        "weights and one-time flags stay byte-for-byte, and dice go into new rows after the lot. A lot that "
+        "runs into the next one has no free id, so it is reported as short instead of losing a vanilla "
+        "drop. The replace mode is the old behaviour: each lot is filled, emptied and truncated until it has "
+        "exactly the requested number of dice.\n\n"
+        "Example: choose Replace to reproduce an older seed's drops exactly, or Add to keep quest and "
+        "guaranteed drops while making enemies more generous. Risk: each Add run appends another set "
+        "of dice, so repeating it on an already-randomized input adds more loot."
     ),
     "enemy_drop_rolls": (
-        "The number of independent dice rolled for each enemy killed.\n\n"
-        "Every die uses Chance per roll, so the chance that a kill gives nothing is one minus the "
-        "chance, raised to the number of rolls, and the expected number of items is rolls times chance. "
-        "0, or an empty field, means one guaranteed item per kill. An item that drops is still subject "
-        "to the category pool and to Random upgrade levels on loot.\n\n"
-        "Example: 3 rolls at 25% average 0.75 items per kill, and 5 rolls at 50% average 2.5. Risk: "
-        "many rolls also mean many upgrade-level rolls, so high-level gear becomes more common. "
-        "Requires Randomize enemy drops."
+        "The number of independent dice added to each enemy's drop table."
+        "\n\n"
+        'Every die uses Chance per roll. With the default add mode the vanilla rows are untouched and '
+        'these dice are extra, so 0 or a blank field adds one guaranteed item on top of whatever the '
+        'enemy already dropped, and the chance field is greyed out. In replace mode the lot is '
+        'rewritten and 0 gives exactly one guaranteed item instead. In add mode the chance of no '
+        'extra item is one minus the chance, raised to the number of rolls.'
+        "\n\n"
+        'Example: 3 rolls at 25% average 0.75 extra items per kill; 5 rolls at 50% average 2.5. Risk: '
+        'many rolls mean many upgrade-level rolls, so high-level gear becomes more common. Requires '
+        'Randomize enemy drops.'
     ),
     "enemy_drop_chance": (
-        "The weight of each drop die, in percent.\n\n"
-        "From 1 to 100, applied to every roll including the first, so no item is guaranteed unless the "
-        "chance is 100 or the rolls are set to 0. It is independent of Rolls per enemy: the chance "
-        "decides how often a die lands, the rolls decide how many dice there are.\n\n"
-        "Example: 1 roll at 10% makes one kill in ten drop something, while 3 rolls at 10% make one kill "
-        "in four drop at least one item. Risk: raising the chance also raises how often uniques and "
-        "upgrade materials appear, because those draws only happen when a die lands. Requires Randomize "
-        "enemy drops."
+        'How often each added drop die produces an item, in percent.'
+        "\n\n"
+        'From 1 to 100, applied to every die including the first, so a die is a guaranteed item at '
+        '100 and never lands at 0; the rolls setting decides how many dice there are. With the '
+        'default add mode the vanilla drops stay exactly as they were, so this chance only governs '
+        'the extra items: the chance of no extra item is one minus the chance, raised to the number '
+        'of rolls. In replace mode the table is rewritten and the same maths describes the whole '
+        'kill. The field is greyed out when rolls are 0, because a guaranteed die always lands.'
+        "\n\n"
+        'Example: with add mode, 3 extra dice at 10% give no extra item on about 72% of kills; in '
+        'replace mode that means the kill drops nothing on those kills. Risk: raising the chance also '
+        'raises how often uniques and upgrade materials appear, because those draws only happen when '
+        'a die lands. Requires Randomize enemy drops.'
     ),
     "enemy_drop_kinds": (
         "Chooses which kinds of item a random enemy drop can be.\n\n"
@@ -648,23 +705,32 @@ TIPS: dict[str, str] = {
         "level again, so a generous drop setting produces more high levels."
     ),
     "loot_rarity": (
-        "How the upgrade level is drawn, so that a +25 stays an event: even, common or legendary.\n\n"
-        "common gives 55% of drops at +0 to +3, 28% at +4 to +9, 12% at +10 to +15, 4% at +16 to +20 "
-        "and 1% at +21 to +25. legendary gives 70% at +0 to +2, 20% at +3 to +8, 7% at +9 to +14, 2.5% "
-        "at +15 to +20 and 0.5% at +21 to +25. even makes every level equally likely. The same shares "
-        "scale to a somber weapon's +10.\n\n"
-        "Example: common produced 3 drops at +21 or better out of 780 in a measured run. Risk: the level "
-        "is rolled per drop, so a high drop rate produces far more top-end gear. Requires Random "
-        "upgrade levels on loot."
+        'How the upgrade level of dropped weapons is drawn, so a +25 stays an event: even, common or '
+        'legendary. common is the default.'
+        "\n\n"
+        "The curve picks a band of the weapon's own ceiling first, then a level inside it. common "
+        'gives 55% the first band, 28% the next, 12%, 4% and 1% the top band; on a +25 weapon those '
+        'are +0 to +2, +3 to +8, +9 to +14, +15 to +19 and +20 to +25. legendary shifts weight to the '
+        'bottom with 70%, 20%, 7%, 2.5% and 0.5%, i.e. +0 to +2, +3 to +7, +8 to +13, +14 to +19 and '
+        "+20 to +25. even makes every level equally likely. The same bands scale to a somber weapon's "
+        '+10.'
+        "\n\n"
+        'Example: with common, about one drop in a hundred reaches +20 or better on a +25 weapon. '
+        'Risk: the level is rolled per drop, so a generous drop rate produces far more top-end gear. '
+        'Requires Random upgrade levels on loot.'
     ),
     "loot_boss_bonus": (
-        "Bosses roll their upgrade level from a better curve: same, better or best.\n\n"
-        "same gives every enemy the chosen curve. better lets bosses use the next curve up, so even "
-        "becomes common and common becomes legendary. best makes bosses always use the legendary curve. "
-        "A boss is an enemy with the isSoulGetByBoss flag, plus every enemy at or above the boss rune "
-        "threshold when that is set.\n\n"
-        "Example: with common and best, a boss can drop a +24 while a soldier drops a +2. Requires "
-        "Random upgrade levels on loot."
+        'How much better enemies marked as bosses roll their dropped weapon level: same, better or '
+        'best. better is the default.'
+        "\n\n"
+        'A boss is an enemy with the isSoulGetByBoss flag, plus anything above the boss rune '
+        "threshold. better nudges its level up within the zone's ceiling, best puts it in the top "
+        'band, and same treats it like any other drop. This only changes the level, not which weapon '
+        'or affinity is rolled.'
+        "\n\n"
+        'Example: with best, a boss in a mid-game zone is far more likely to hand out a high-level '
+        'weapon. Risk: best can hand a very strong weapon to an early boss. Requires Random upgrade '
+        'levels on loot.'
     ),
     "loot_max_level": (
         "The highest upgrade level a dropped weapon may roll.\n\n"
@@ -676,13 +742,17 @@ TIPS: dict[str, str] = {
         "Requires Random upgrade levels on loot."
     ),
     "zone_loot_levels": (
-        "Scales weapon upgrade levels with the area the loot is found in.\n\n"
-        "Limgrave and the Weeping Peninsula stay low, Liurnia, Caelid and Altus mid, the Mountaintops, "
-        "Haligtree and Farum Azula high, and the Land of Shadow at the full ceiling, with the draw curve "
-        "shifting toward even in late areas so the average climbs as well as the ceiling. Enemy drops "
-        "belong to an enemy rather than a place, so only chests, boss rewards and shops scale.\n\n"
-        "Example: an early chest holds a +1 weapon while a Haligtree chest can hold +20. Requires Random "
-        "upgrade levels on loot."
+        'Scales weapon upgrade levels with the area the loot is found in.'
+        "\n\n"
+        'Limgrave, Stormveil and the Weeping Peninsula may reach about +3 of +25; Liurnia, Caelid and '
+        'Altus about +7; the Mountaintops, Haligtree and Farum Azula about +13; the Land of Shadow '
+        'the full +25. Somber weapons get the same shares of +10. Later zones also shift the draw '
+        'toward the even curve, so the average climbs as well as the ceiling. Enemy drops belong to '
+        'an enemy rather than a place, so only chests, boss rewards, gifts and shops scale.'
+        "\n\n"
+        'Example: an early chest can hold a +3 weapon while a Haligtree chest can reach +13. Risk: '
+        'unknown and NPC locations are treated as mid-game, so their level may not match where the '
+        'player finds them. Requires Random upgrade levels on loot.'
     ),
     "random_weapon_drops": (
         "Moves weapons to other enemies without changing the weapons.\n\n"
@@ -693,10 +763,17 @@ TIPS: dict[str, str] = {
         "weapon itself, but a powerful weapon can end up behind a trivial enemy."
     ),
     "random_dropped_weapons": (
-        "Every weapon slot in the enemy drop lots and the map lots (chest pickups, boss rewards, "
-        "gifts) shows a random weapon.\n\n"
-        "The pass rewrites the weapon id of every weapon slot to a fresh draw from the pool that 'Move weapons to random enemies' uses - the weapons the input hands out somewhere. Slots take distinct weapon rows where the world has them: two rows of one appearance are two instances (different stats), so the same appearance can be found in two loot spots with different stats; where the world has no other row, the repeat is forced. It changes what you find when you pick up a drop, not where loot drops and not what a weapon is; the drop still comes from the same lot, but the weapon it shows is a new, random one every run.\n\n"
-        "Example: the [Omen] drop of 214000990 (Omen Cleaver) now drops a different random weapon. Risk: it changes what drops, not what weapons are - see Randomize weapon stats."
+        'Rerolls which weapon each loot slot contains, without moving the slot.'
+        "\n\n"
+        'The pass rewrites the weapon id of every weapon slot in enemy drop lots and map lots '
+        '(chests, boss rewards, gifts) to a fresh draw from the same pool that Move weapons to random '
+        'enemies uses: the weapon rows the input hands out somewhere. Slots take distinct rows where '
+        'the world has them - two rows of one appearance are different instances with different '
+        'stats, so the same look can appear twice with different numbers; where no other row exists, '
+        'the repeat is forced. The lot, its other items and the weapon itself are unchanged.'
+        "\n\n"
+        'Example: an Omen Cleaver drop can become a different random weapon. Risk: it changes what '
+        'drops, not what weapons are; see Randomize weapon stats.'
     ),
     "random_dropped_shop_weapons": (
         "Rerolls the weapon slots of every weapon shop (ShopLineupParam).\n\n"
@@ -708,17 +785,19 @@ TIPS: dict[str, str] = {
         "is the run's random draw, like every other option. Requires Randomize dropped weapons."
     ),
     "loot_variants": (
-        "Rerolls a weapon on every pickup, so five copies of one sword are five different swords.\n\n"
-        "A weapon id is its base, an affinity and an upgrade level. This writes a small manifest for "
-        "the optional runtime mod in mods/loot-variants: which affinity rows exist, the weapon's own "
-        "upgrade ceiling and which Ashes of War fit each row. The DLL draws a fresh affinity, level "
-        "and Ash each time the game hands you that weapon, in drops, chests, boss rewards and shops. "
-        "The model, icon and moveset stay recognisable; the stats, scaling, status build-up and skill "
-        "change. Weapon rows are never cloned; the optional armour-variant pass adds only the extra "
-        "rows you ask for.\n\n"
-        "Example: looting the same sword five times gives five different rolls. Risk: it needs the DLL "
-        "installed, and it replaces the static level roll for these weapons; without the DLL the "
-        "regulation is still a complete run."
+        'Rerolls a weapon on every pickup, so five copies of one sword are five different swords.'
+        "\n\n"
+        'This option writes a small manifest for the optional loot-variants DLL: which affinity rows '
+        "exist, each weapon's upgrade ceiling and which Ashes fit each row. The DLL draws a fresh "
+        'affinity, level and Ash each time the game hands you that weapon, in drops, chests, boss '
+        'rewards and shops; the model, icon and moveset stay recognisable. The manifest is bound to '
+        "the exact bytes of the regulation.bin it was written with, and the DLL's give-call patterns "
+        'were verified on game 1.16.1 while the table layout targets 1.17.1, so after a game update '
+        'you must re-run the AOB verifier and rebuild the DLL or it stays inert.'
+        "\n\n"
+        'Example: looting the same sword five times gives five different rolls. Risk: a manifest from '
+        'a different run, or a game version the DLL does not recognise, leaves the static roll in '
+        'place; without the DLL the regulation is still complete.'
     ),
     "ash_chance": (
         "Sets how often a rerolled weapon pickup also mounts an Ash of War.\n\n"
@@ -731,22 +810,27 @@ TIPS: dict[str, str] = {
     ),
     "armor_variants": (
         "Gives each armour piece extra stat blocks with the same look, so picks differ by more than level.\n\n"
-        "The pass clones a few EquipParamProtector rows, changes only the selected stat columns, and "
-        "copies every appearance field: model, icons, slot and name. The runtime mod then draws one of "
-        "those ids on each pickup, on top of the ordinary +0..+10 reroll. Standard, weighted and "
-        "somber pieces keep their own reinforce rules because each clone inherits its source row.\n\n"
+        "Requires Different stats on every pickup (Loot and upgrade levels) and the loot-variants DLL. "
+        "Enter 1 to 8 here; blank or 0 adds no clones, which is the default. The pass clones "
+        "EquipParamProtector rows, changes only the selected stat columns, and copies every appearance "
+        "field: model, icons, slot and name. The runtime mod draws one id on each pickup, on top of the "
+        "ordinary +0..+10 reroll.\n\n"
         "Example: four variants of the same helm give four defence profiles under one model. Risk: each "
         "clone costs about 416 bytes before compression; keep the count modest on large modpacks."
     ),
     "armor_variant_stats": (
-        "Chooses which armour numbers the variant pass is allowed to change.\n\n"
-        "Negation covers the eight damage-type cut rates, resistance covers the seven status resistances, "
-        "poise covers durability and toughness correction, and weight changes how heavy the piece is. "
-        "Unselected columns stay exactly as the input wrote them, so a heavy set stays heavy if you "
-        "leave weight off.\n\n"
-        "Example: negation plus resistance gives different protection but identical poise and weight. "
-        "Risk: wide ranges can produce unusual pieces; the values stay inside the vanilla range of "
-        "the piece's own slot."
+        'Chooses which armour numbers the extra stat variants may change.'
+        "\n\n"
+        'It only takes effect when Different stats on every pickup is on and Extra stat variants per '
+        'armour piece is between 1 and 8; with a blank count the selected groups are ignored, and the '
+        'window says so below the options. Unticked groups keep the input values, and no groups '
+        'selected means every group. Negation covers the eight damage-type cut rates, resistance the '
+        'seven status resistances, poise durability and toughness correction, and weight how heavy '
+        'the piece is.'
+        "\n\n"
+        'Example: negation plus resistance gives different protection but identical poise and weight. '
+        'Risk: wide ranges produce unusual pieces, though values stay inside the vanilla range of the '
+        "piece's own slot. Requires the loot-variants DLL."
     ),
     "rarity_labels": (
         "Adds a plain-text rarity tag to weapon and armour names in the patched item text.\n\n"
@@ -884,38 +968,67 @@ TIPS: dict[str, str] = {
         "Example: 500,000 means a single kill can fund several levels. Requires Shuffle enemy runes, set "
         "to range."
     ),
+    "boss_scale_on": (
+        'Turns boss health and rune scaling on in the window.'
+        "\n\n"
+        'Off by default: the two multiplier fields and the boss rune threshold stay greyed out, and '
+        'the default 1.0,1.0 ranges change nothing. Tick this first, then enter a range such as '
+        '1.2,1.5. A boss is an enemy with the isSoulGetByBoss flag, plus anything above the '
+        'threshold. On the command line an explicit range still enables scaling, so old command lines '
+        'keep working.'
+        "\n\n"
+        'Example: switch it on and set 1.5,2.0 for both bosses and their bounties. Risk: a high '
+        'factor on a boss that already rolled high health makes a very long fight.'
+    ),
     "boss_hp_scale": (
-        "Multiplies every boss's hit points by a factor drawn from a range.\n\n"
-        "The multiplier is applied after the HP pass, so a boss that the shuffle weakened is scaled "
-        "back up and keeps both effects. A boss is an enemy with the isSoulGetByBoss flag, plus every "
-        "enemy at or above the boss rune threshold when that is set. 1.0,1.0 switches the option off.\n\n"
-        "Example: 1.5,2.0 makes every boss half again to twice as tough as the value it rolled. Risk: a "
-        "boss that already rolled a high value can become a long fight."
+        "Multiplies every boss's hit points by a factor drawn from a range."
+        "\n\n"
+        'Write two numbers, low then high, separated by a comma; 1.0,1.0 is the default and leaves '
+        'hit points alone. The multiplier is applied after the HP pass, so a boss the shuffle '
+        'weakened is scaled back up and keeps both effects. A boss is an enemy with the '
+        'isSoulGetByBoss flag, plus every enemy at or above the boss rune threshold when that is set. '
+        'In the window these fields need Scale boss HP and runes ticked; on the command line an '
+        'explicit range works by itself.'
+        "\n\n"
+        'Example: 1.5,2.0 makes every boss half again to twice as tough as the value it rolled. Risk: '
+        'a boss that already rolled high can become a very long fight.'
     ),
     "boss_rune_scale": (
-        "Multiplies every boss's rune bounty by a factor drawn from a range.\n\n"
-        "The multiplier is applied after the rune pass, so a boss whose bounty was shuffled away stays "
-        "worth the fight. A boss is an enemy with the isSoulGetByBoss flag, plus every enemy at or above "
-        "the boss rune threshold when that is set. 1.0,1.0 switches the option off.\n\n"
-        "Example: 1.5,2.0 pays a boss half again to twice its rolled bounty. Risk: with a high "
-        "multiplier on a shuffled world, one boss can fund the rest of the run."
+        "Multiplies every boss's rune bounty by a factor drawn from a range."
+        "\n\n"
+        'Write two numbers, low then high, separated by a comma; 1.0,1.0 is the default and leaves '
+        'the bounty alone. The multiplier is applied after the rune pass, so a boss whose bounty was '
+        'shuffled away stays worth the fight. A boss is an enemy with the isSoulGetByBoss flag, plus '
+        'every enemy at or above the boss rune threshold when that is set. In the window these fields '
+        'need Scale boss HP and runes ticked; on the command line an explicit range works by itself.'
+        "\n\n"
+        'Example: 1.5,2.0 pays a boss half again to twice its rolled bounty. Risk: with a high '
+        'multiplier on a shuffled world, one boss can fund the rest of the run.'
     ),
     "couple_runes_to_hp": (
-        "Recomputes every enemy's rune bounty from its randomized hit points.\n\n"
-        "Each enemy keeps its original worth per hit point, and the bounty is recomputed from the new "
-        "HP, so a tougher enemy gives more runes and a pushover fewer. It runs after the rune shuffle "
-        "and therefore overrides that shuffle when both are on; boss multipliers still apply "
-        "afterwards.\n\n"
-        "Example: an enemy that rolled twice its old HP gives about twice the runes. Requires Shuffle "
-        "enemy HP."
+        "Recomputes every enemy's rune bounty from its randomized hit points."
+        "\n\n"
+        'Each enemy keeps its original worth per hit point and the bounty is recomputed from the '
+        'current HP, so a tougher enemy gives more runes and a pushover fewer. It runs after the rune '
+        'shuffle and overrides that shuffle when both are on; boss HP scaling and boss rune scaling '
+        'then apply on top in the same final pass. The window greys this out unless Shuffle enemy HP '
+        'is on, but the command-line flag works with a static table as well.'
+        "\n\n"
+        'Example: an enemy that rolled twice its old HP gives about twice the runes. Risk: a boss '
+        'that is both scaled and coupled can pay far more than either change alone.'
     ),
     "boss_min_runes": (
-        "Also treats an enemy as a boss when its unmodified bounty reaches this many runes.\n\n"
-        "0 uses the isSoulGetByBoss flag alone, which is the default. A positive value adds high-bounty "
-        "enemies on top of the flag, which widens everything that acts on bosses: the two boss "
-        "multipliers and the boss curve for loot levels.\n\n"
-        "Example: 5000 also treats every 5000-rune enemy as a boss. Risk: a low threshold turns elite "
-        "enemies into bosses and multiplies their health and runes."
+        'Treats high-bounty enemies as bosses in addition to the flagged ones.'
+        "\n\n"
+        'A value of 0 uses only the isSoulGetByBoss flag, which is the default. A positive value also '
+        'counts enemies whose original rune bounty reaches that number. The same set feeds the boss '
+        'HP and rune multipliers and the better boss curve for dropped weapon levels. The window '
+        'greys this field out unless Scale boss HP and runes is ticked; with that switch off the '
+        'saved threshold is ignored by both the boss pass and loot levels. On the command line the '
+        'flag works on its own and enables the switch.'
+        "\n\n"
+        'Example: 5000 also treats every 5000-rune enemy as a boss. Risk: a low threshold turns elite '
+        'enemies into bosses and multiplies their health and runes.'
     ),
 
     # ------------------------------------------------------------------ consumables: durations
@@ -965,5 +1078,17 @@ TIPS: dict[str, str] = {
         "zstd codec; kraken and leviathan have no window.\n\n"
         "Example: 16 is the default and the safe value for every game version. Risk: any other value "
         "can crash the game at load."
+    ),
+
+    "goods_name_gaps": (
+        "Lists usable goods that have no name in the tool's own names file."
+        "\n\n"
+        'The reports take item names from tools/names/EquipParamGoods.txt. When a consumable row '
+        'exists in the input but that file has no entry, or only an empty placeholder, the reports '
+        'print the numeric id where a name would be. This pass only warns: it writes a short list of '
+        'ids, icons, sort order and stack sizes to the console and changes no game data.'
+        "\n\n"
+        'Example: a pot with no name entry appears in the warning as goods 60345. Risk: none; add the '
+        'missing entry to the names file if you want that item named in reports.'
     ),
 }

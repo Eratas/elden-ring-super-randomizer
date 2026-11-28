@@ -307,3 +307,34 @@ the parser and the reroll plan are host-tested against a real manifest (12 block
 `DllMain` still creates the worker with `CreateThread` (the body starts after the loader lock is
 released) and shuts it down with a bounded wait; a delayed thread would be a cleaner long-term fix.
 `pack_release.py` ships both DLLs and both sample inis in the additive zip.
+
+## Compatibility of the three native mods
+
+The shipped DLLs are independent and can be installed together in the same Mod Engine `dll/offline`
+folder; there is no load-order setting. Each `DllMain` starts its own thread and each reads its own
+files, so neither starts the other and neither depends on the other's data.
+
+| Mod | Runtime mechanism | Needs from the randomizer | Fails soft when |
+|---|---|---|---|
+| `loot_variants.dll` | Retargets every `E8` call to the verified item-give function (~4 call sites on 1.16.1) through a relay; rewrites give ids and mounts an Ash, then calls the original. No prologue moved, so other give hooks can compose. Optional auto-equip uses WorldChrMan. | A generated `loot_variants.txt` and a `regulation.bin` whose FNV fingerprint matches its `bind` line. No Python at runtime. | Manifest absent or malformed, bind mismatch, missing regulation, AOB/relay/`VirtualProtect` failure: `inert`, game untouched. A legacy manifest with no `bind` warns and still works. |
+| `shops_periodic.dll` | **No code hook.** A timer writes `u32 equipId` into live `ShopLineupParam` rows. It reads the game's ParamRepository singleton to locate them but never patches it. | A generated `shops_periodic.txt` (from `--random-shop-stock`). The ini's `[param]` block must supply the verified AOB and row geometry, or the DLL only ticks without writing. | Manifest absent/malformed: `init` false, inert. No `[param]` block: `tick-only`. Unreadable rows or unprobed addresses: no write. Its `bind` is printed but **not** checked against the running regulation, so a stale shops manifest can still tick. |
+| `fp_regen.dll` | Rust mod: a per-frame tick adds 1 FP to the local player. Reads neither params, manifests nor regulation. | Nothing; standalone, built and installed by its own `build.ps1`. Not shipped in the release zip. | No player pointer yet: tick no-ops. |
+
+Practical consequences:
+
+- With their corresponding options on (`--loot-variants` / `--random-shop-stock`), both manifests are
+  written beside the **output** regulation and bound to its bytes.
+  Backup and replace copies them beside the game's regulation; otherwise the run prints a warning and
+  the old copies stay in place. A stale `loot_variants.txt` is refused; a stale `shops_periodic.txt`
+  is not, so regenerate both after each randomization.
+- A shop slot rerolled by the shops DLL is just an item grant; if the loot DLL is loaded too, that
+  grant goes through the same give detour. This is composition, not a hook collision.
+- fp-regen targets a different game address entirely (`PlayerGameData.current_fp`), so it coexists
+  with both, but it is offline-only and should be disabled for PvP.
+- Version anchors differ: the static paramdef is 1.17.1, loot AOBs were verified on 1.16.1, shops
+  geometry must be probed on the installed build, and fp-regen targets 1.17.x. After a game update
+  run `verify_aobs.py` and rebuild each DLL you still use. The shipped `dist/loot_variants.dll`
+  predates the latest auto-equip hardening in `loot_variants.cpp`; rebuild it before enabling
+  `[auto_equip] enabled = 1`.
+- Live detour behaviour, periodic shop writes and armour clone ids remain **UNVERIFIED** without a
+  play session; start with `dry_run = 1` in the loot ini.

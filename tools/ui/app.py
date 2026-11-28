@@ -59,8 +59,8 @@ RECENT_MAX = 8
 MIN_SIZE = (860, 540)
 CMD_MAX = 170               # command preview length before the ellipsis
 OUTPUTS_MAX = 24            # remembered input->output pairs
-CMD_MAX = 170               # command preview length before the ellipsis
-OUTPUTS_MAX = 24            # remembered input->output pairs
+STATUS_CHARS = 34           # fixed-width status line; long messages keep their full text in the hover tip
+STATUS_PX = 200             # reserve the same space at any font size so the buttons beside it never shift
 DEFAULT_OPEN = {"files": True, "loot": True, "prices": False, "weapons": False,
                 "weapon_effects": False, "gems": False, "gear": False, "drops": False,
                 "goods": False, "spells": False, "world": False, "advanced": False}
@@ -70,16 +70,18 @@ PATH_KEYS = ("input", "output", "oodle_dll", "archives")
 # this window read, so the bar cannot drift from the run (check_packs.py enforces it too).
 PHASES = list(phases.PHASES)
 SECTION_TIPS = {
-    "files": "Where the input is, where the output goes, and how the file is compressed.",
+    "files": "Input, output, backup, text archives, seed and compression.",
     "loot": "All the loot in one place: what enemies drop and how often, how good a dropped weapon "
             "is, and where each kind of item can be found.",
     "prices": "What shops stock, what they charge and what they pay you.",
-    "drops": "How much health enemies have and what they are worth in runes.",
+    "drops": "Enemy health and runes, plus optional boss multipliers.",
     "weapons": "Affinities, movesets, default skills and stat rolls, for every weapon row.",
     "weapon_effects": "Chaotic Weapon Effects: the on-hit bundles, the held-effect bundles, the "
                       "statuses a weapon really causes, and whether the chaos applies to loot only.",
     "gems": "What an Ash of War does when it is mounted: its skill and its on-hit effects.",
-    "gear": "Armour pieces and talismans. Whole columns / rows are shuffled, never invented.",
+    "gear": "Armour pieces and talismans. Whole columns / rows are shuffled, never invented; stat "
+            "variants clone existing rows with the same appearance and need Different stats on every "
+            "pickup.",
     "goods": "What a consumable does, how many a pickup gives, and how long a buff lasts.",
     "spells": "What a sorcery or incantation does, and what it costs.",
     "world": "Where the two flasks are, and what you start with.",
@@ -127,6 +129,19 @@ def save_config(cfg: dict) -> None:
         pass
 
 
+def migrate_saved(values: dict) -> dict:
+    """Carry a saved config or preset from before --enemy-drop-mode into the current meaning.
+
+    Ticking Randomize enemy drops used to mean rewriting the vanilla rows.  A saved value with no
+    mode must keep that meaning instead of inheriting the new additive default, which would append
+    another set of dice on the next run and depend on whatever the combobox happened to hold.
+    """
+    out = dict(values)
+    if "enemy_drop_mode" not in out and out.get("random_enemy_drops"):
+        out["enemy_drop_mode"] = "replace"
+    return out
+
+
 def preset_text(key: str, value: object) -> str:
     """The widget form of a validated value, so a saved preset can be applied again.
 
@@ -158,7 +173,7 @@ class App:
         self.sections: dict[str, Section] = {}
         self._row_widgets: dict[str, list] = {}     # every widget in an option's row, for the Find filter
         self.recent: dict[str, list[str]] = {k: list(self.cfg.get("recent", {}).get(k, [])) for k in PATH_KEYS}
-        self.saved: dict = self.cfg.get("values", {})
+        self.saved: dict = migrate_saved(self.cfg.get("values", {}))
         self.my_presets: dict[str, dict] = dict(self.cfg.get("my_presets") or {})
         saved_lang = self.cfg.get("lang")
         # the window opens in the language you last chose (English on a fresh install); --lang overrides it
@@ -382,64 +397,92 @@ class App:
         self.cmd.bind("<Button-1>", self._copy_command)
         Tooltip(self.cmd, self.t("ui:tip_command", "The command line this window will run. Click to copy it."))
 
+        # A grid, not a row of pack()-ed labels: pack shares one straight of space, so a long status
+        # message used to push every right-hand button off the edge of the window.  Column 0 has a
+        # fixed width, column 2 takes the slack and column 3 is pinned to the right edge - the run
+        # buttons never move, whatever the status line says.
         actions = ttk.Frame(foot, style="Bar.TFrame")
         actions.pack(fill="x", side="top")
+        actions.columnconfigure(0, weight=0, minsize=STATUS_PX)
+        actions.columnconfigure(1, weight=0)
+        actions.columnconfigure(2, weight=1)
+        actions.columnconfigure(3, weight=0)
         self.status = tk.StringVar(value=self.t("ui:ready", "ready"))
-        self.status_label = ttk.Label(actions, textvariable=self.status, style="Muted.TLabel")
-        self.status_label.pack(side="left", padx=(PAD, 8), pady=5)
+        self.status_label = ttk.Label(actions, textvariable=self.status, style="Muted.TLabel",
+                                      anchor="w", width=STATUS_CHARS)
+        self.status_label.grid(row=0, column=0, sticky="w", padx=(PAD, 8), pady=5)
+        self._status_tip = Tooltip(self.status_label, self.t("ui:ready", "ready"))
         self.clock = tk.StringVar(value="")
-        ttk.Label(actions, textvariable=self.clock, style="Muted.TLabel").pack(side="left", padx=(0, 8))
-        self.open_btn = ttk.Button(actions, text=self.t("ui:open_output", "Open output folder"),
+        ttk.Label(actions, textvariable=self.clock, style="Muted.TLabel").grid(
+            row=0, column=1, sticky="w", padx=(0, 8), pady=5)
+        tools = ttk.Frame(actions, style="Bar.TFrame")
+        tools.grid(row=0, column=2, sticky="w")
+        runbar = ttk.Frame(actions, style="Bar.TFrame")
+        runbar.grid(row=0, column=3, sticky="e", padx=(6, PAD), pady=5)
+        self.open_btn = ttk.Button(tools, text=self.t("ui:open_output", "Open output folder"),
                                    style="TButton", command=self._open_output)
-        self.open_btn.pack(side="left", padx=(0, 8), pady=5)
+        self.open_btn.pack(side="left", padx=(0, 8))
         Tooltip(self.open_btn, self.t("ui:tip_open_output", "Open the folder the output regulation.bin is written to."))
-        self.backup_btn = ttk.Button(actions, text=self.t("ui:backup", "Backup"), style="TButton",
+        self.backup_btn = ttk.Button(tools, text=self.t("ui:backup", "Backup"), style="TButton",
                                      command=self._backup_now)
-        self.backup_btn.pack(side="left", padx=(0, 8), pady=5)
+        self.backup_btn.pack(side="left", padx=(0, 8))
         Tooltip(self.backup_btn, self.t("ui:tip_backup", "Copy your input regulation.bin and msg archives into a "
                                                          "timestamped backup folder (backups/ next to the program). "
                                                          "Does not run anything."))
-        self.revert_btn = ttk.Button(actions, text=self.t("ui:revert", "Revert"), style="TButton",
+        self.revert_btn = ttk.Button(tools, text=self.t("ui:revert", "Revert"), style="TButton",
                                      command=self._revert)
-        self.revert_btn.pack(side="left", padx=(0, 8), pady=5)
+        self.revert_btn.pack(side="left", padx=(0, 8))
         Tooltip(self.revert_btn, self.t("ui:tip_revert", "Restore the most recent backup: put your original "
                                                          "regulation.bin and msg archives back where they were."))
 
-        self.rollback_btn = ttk.Button(actions, text=self.t("ui:rollback", "Rollback"), style="TButton",
+        self.rollback_btn = ttk.Button(tools, text=self.t("ui:rollback", "Rollback"), style="TButton",
                                        command=self._rollback)
-        self.rollback_btn.pack(side="left", padx=(0, 8), pady=5)
+        self.rollback_btn.pack(side="left", padx=(0, 8))
         Tooltip(self.rollback_btn, self.t("ui:tip_rollback", "Pick any saved backup and restore every file in "
                                                               "it - regulation.bin and the whole msg folder."))
 
-        self.install_btn = ttk.Button(actions, text=self.t("ui:install_dll", "Install DLL"), style="TButton",
+        self.install_btn = ttk.Button(tools, text=self.t("ui:install_dll", "Install DLL"), style="TButton",
                                       command=self._install_dll)
-        self.install_btn.pack(side="left", padx=(0, 8), pady=5)
+        self.install_btn.pack(side="left", padx=(0, 8))
         Tooltip(self.install_btn, self.t("ui:tip_install_dll", "Copy the optional loot-variants DLL into the "
                                                                 "Mod Engine dll/offline folder so pickups can be "
-                                                                "rerolled at runtime. Writes no game data."))
+                                                                "rerolled at runtime. It writes no game data. The "
+                                                                "DLL needs loot_variants.txt beside regulation.bin "
+                                                                "and checks a fingerprint bind; its give-call "
+                                                                "patterns are verified on game 1.16.1 with 1.17.1 "
+                                                                "table layouts, so re-run the AOB verifier and "
+                                                                "rebuild after a game update."))
 
-        self.install_shops_btn = ttk.Button(actions, text=self.t("ui:install_shops_dll", "Install shops DLL"),
+        self.install_shops_btn = ttk.Button(tools, text=self.t("ui:install_shops_dll", "Install shops DLL"),
                                             style="TButton", command=lambda: self._install_dll("shops_periodic"))
-        self.install_shops_btn.pack(side="left", padx=(0, 8), pady=5)
+        self.install_shops_btn.pack(side="left", padx=(0, 8))
         Tooltip(self.install_shops_btn,
                 self.t("ui:tip_install_shops_dll", "Copy the optional shops-periodic DLL into the Mod Engine "
                                                    "dll/offline folder. shops_periodic.txt must sit next to "
-                                                   "regulation.bin; the ini sets the reroll interval."))
+                                                   "regulation.bin; the ini sets the reroll interval and the "
+                                                   "verified row geometry. Its bind line is printed but not "
+                                                   "enforced, so a stale manifest can still tick - delete it "
+                                                   "when you change regulation.bin."))
 
-        self.run_btn = ttk.Button(actions, text=self.t("ui:randomize", "Randomize"), style="Run.TButton",
+        # Right-hand buttons are packed right-to-left so Randomize stays the rightmost control.  Because
+        # they live in their own grid column, a long status message cannot displace them any more.
+        self.run_btn = ttk.Button(runbar, text=self.t("ui:randomize", "Randomize"), style="Run.TButton",
                                   command=lambda: self._run("run"))
-        self.run_btn.pack(side="right", padx=(6, PAD), pady=5)
-        self.repack_btn = ttk.Button(actions, text=self.t("ui:repack", "Repack only"), style="TButton",
+        self.run_btn.pack(side="right")
+        self.repack_btn = ttk.Button(runbar, text=self.t("ui:repack", "Repack only"), style="TButton",
                                      command=lambda: self._run("repack"))
-        self.repack_btn.pack(side="right", padx=6, pady=5)
-        self.sim_btn = ttk.Button(actions, text=self.t("ui:sim", "Loot simulator"), style="TButton",
+        self.repack_btn.pack(side="right", padx=6)
+        self.sim_btn = ttk.Button(runbar, text=self.t("ui:sim", "Loot simulator"), style="TButton",
                                   command=self._loot_dialog)
-        self.sim_btn.pack(side="right", padx=6, pady=5)
-        self.preview_btn = ttk.Button(actions, text=self.t("ui:preview", "Preview"), style="TButton",
+        self.sim_btn.pack(side="right", padx=6)
+        self.preview_btn = ttk.Button(runbar, text=self.t("ui:preview", "Preview"), style="TButton",
                                       command=lambda: self._run("preview"))
-        self.preview_btn.pack(side="right", padx=(6, 0), pady=5)
-        Tooltip(self.preview_btn, self.t("ui:tip_preview", "Run every pass and show the reports, but write "
-                                                       "no file."))
+        self.preview_btn.pack(side="right", padx=(6, 0))
+        Tooltip(self.preview_btn, self.t("ui:tip_preview", "Run every pass and print the console summary, "
+                                                       "but write no file and no report. The seed, options "
+                                                       "and tables are exactly those of a real run, so this "
+                                                       "is the cheap way to try a set; to read a mapping line "
+                                                       "by line, run for real and open mapping.txt."))
         Tooltip(self.sim_btn, self.t("ui:tip_sim", "Show what N random kills would drop with the current "
                                                    "settings. Writes nothing."))
         Tooltip(self.repack_btn, self.t("ui:tip_repack", "Rewrite the input unchanged. Repairs a "
@@ -687,7 +730,7 @@ class App:
         self._refresh_combos(field)
         self._remember_paths()
         self._changed()
-        self.status.set(self.t("ui:found", "found") + f" {len(found)} {what} " + self.t("ui:files", "file(s)"))
+        self._set_status(self.t("ui:found", "found") + f" {len(found)} {what} " + self.t("ui:files", "file(s)"))
         if len(found) > 1:
             others = "\n".join(f"  {p}" for p in found[1:6])
             messagebox.showinfo(
@@ -742,7 +785,7 @@ class App:
         except OSError as e:
             messagebox.showerror(self.t("dlg:title_export_failed", "Export failed"), str(e), parent=self.root)
             return
-        self.status.set(self.t("ui:exported", "exported") + f" {len(self.my_presets)} preset(s) to {path}")
+        self._set_status(self.t("ui:exported", "exported") + f" {len(self.my_presets)} preset(s) to {path}")
 
     def _import_presets(self) -> None:
         from tkinter import filedialog
@@ -785,7 +828,7 @@ class App:
         self.cfg["my_presets"] = self.my_presets
         self.preset_box.configure(values=self._preset_labels())
         self._save(now=True)
-        self.status.set(self.t("ui:imported", "imported") + f" {good} preset(s)"
+        self._set_status(self.t("ui:imported", "imported") + f" {good} preset(s)"
                         + (self.t("ui:skipped", ", skipped") + f" {len(skipped)}" if skipped else ""))
         if skipped:
             messagebox.showwarning(self.t("dlg:title_import", "Import presets"),
@@ -802,7 +845,7 @@ class App:
     def _apply_preset(self, _event=None) -> None:
         """Load a plug-and-play bundle: start from every switch off, then apply its values."""
         label = self.preset_var.get()
-        bundle = self.my_presets.get(label) or (presets.find(label) or {}).get("values")
+        bundle = migrate_saved(self.my_presets.get(label) or (presets.find(label) or {}).get("values") or {})
         if not bundle:
             return
         self.syncing = True
@@ -819,12 +862,18 @@ class App:
                     var.set(bool(value))
                 else:
                     var.set(preset_text(key, value))
+            # Saved presets from before the boss switch existed wrote the ranges directly.  Carry
+            # them forward, or the preset would load its own numbers into greyed-out fields.
+            if "boss_scale_on" not in bundle and any(
+                    preset_text(k, bundle.get(k)) not in ("", "0", "1.0,1.0")
+                    for k in ("boss_hp_scale", "boss_rune_scale", "boss_min_runes")):
+                self.vars["boss_scale_on"].set(True)
         finally:
             self.syncing = False
         self._remember_paths()
         self._refresh(save=False)
         self._save(now=True)
-        self.status.set(self.t("ui:preset_label", "preset") + f": {label}")
+        self._set_status(self.t("ui:preset_label", "preset") + f": {label}")
         self._sync_preset_buttons()
 
     def _sync_preset_buttons(self) -> None:
@@ -859,7 +908,7 @@ class App:
         self.preset_var.set(name)
         self._save(now=True)
         self._sync_preset_buttons()
-        self.status.set(self.t("ui:preset_saved", "preset saved") + f": {name}")
+        self._set_status(self.t("ui:preset_saved", "preset saved") + f": {name}")
     def _delete_preset(self) -> None:
         name = self.preset_var.get()
         if name not in self.my_presets:
@@ -933,6 +982,22 @@ class App:
             if isinstance(w, ttk.Combobox):
                 w.configure(values=self.recent.get(key, []))
 
+    def _set_status(self, text: str, error: bool = False) -> None:
+        """Write the status line without ever resizing the row of buttons beside it.
+
+        The label has a fixed width, so a long log line or translated phase name is shortened with an
+        ellipsis instead of growing; the unabridged text is always available on hover.  Setting the
+        style here also clears a previous error colour on the next successful status - doing that at
+        each call site was easy to forget and left "failed" red after a later successful run.
+        """
+        full = str(text or "")
+        shown = full if len(full) <= STATUS_CHARS else full[:STATUS_CHARS - 1] + "\u2026"
+        self.status.set(shown)
+        self.status_label.configure(style="Error.TLabel" if error else "Muted.TLabel")
+        tip = getattr(self, "_status_tip", None)
+        if tip is not None:
+            tip.text = full
+
     def _refresh(self, save: bool = True) -> None:
         v = self.values()
         for o in options.OPTIONS:
@@ -984,7 +1049,7 @@ class App:
             return
         self.root.clipboard_clear()
         self.root.clipboard_append(text)
-        self.status.set(self.t("ui:command_copied", "command copied"))
+        self._set_status(self.t("ui:command_copied", "command copied"))
 
     def _reroll_seed(self) -> None:
         """Fill the seed field with a fresh random number the player can reuse or share."""
@@ -1002,11 +1067,11 @@ class App:
         if not raw:
             raw = self._last_seed_in_log()
         if not raw:
-            self.status.set(self.t("ui:seed_none", "no seed yet"))
+            self._set_status(self.t("ui:seed_none", "no seed yet"))
             return
         self.root.clipboard_clear()
         self.root.clipboard_append(raw)
-        self.status.set(self.t("ui:seed_copied", "seed copied") + f": {raw}")
+        self._set_status(self.t("ui:seed_copied", "seed copied") + f": {raw}")
 
     def _last_seed_in_log(self) -> str:
         """The last `seed=` value in the log, so Copy works after a random (empty-field) run."""
@@ -1071,7 +1136,7 @@ class App:
         text = self.log.get("1.0", "end")
         self.root.clipboard_clear()
         self.root.clipboard_append(text)
-        self.status.set(self.t("ui:log_copied", "log copied"))
+        self._set_status(self.t("ui:log_copied", "log copied"))
 
     def _update_hints(self) -> None:
         """One line under the options: what will slow the run down, and what is missing."""
@@ -1087,7 +1152,13 @@ class App:
                          "not fit. Point the Oodle DLL field at the DLL in the game's Game folder.")
         elif why:
             parts.append(why)
-        if self.values().get("compression_level") == "max":
+        v = self.values()
+        count = str(v.get("armor_variants") or "").strip()
+        if v.get("loot_variants") and str(v.get("armor_variant_stats") or "") \
+                and count in ("", "0"):
+            parts.append("Armour stat variants are selected but the count is blank: enter 1 to 8 in "
+                         "'Extra stat variants per armour piece' or those stats will be ignored.")
+        if v.get("compression_level") == "max":
             parts.append("Maximum effort is on: a full run takes about 1 to 4 minutes. The window stays "
                          "responsive and shows which pass it is in.")
         latest = version.read_latest()
@@ -1237,7 +1308,7 @@ class App:
         self._set_actions(False)
         self._failed = False
         self._t0 = time.monotonic()
-        self.status.set(self.t("ui:working", "working ..."))
+        self._set_status(self.t("ui:working", "working ..."))
         self.progress.configure(mode="determinate")
         self.progress["value"] = 0
         self.clock.set("00:00")
@@ -1292,13 +1363,11 @@ class App:
                     for line in (payload or "").splitlines():
                         self._log(line, line.startswith("Traceback") or line.startswith("  File"))
                     self._failed = True
-                    self.status.set(self.t("ui:failed", "failed"))
-                    self.status_label.configure(style="Error.TLabel")
+                    self._set_status(self.t("ui:failed", "failed"), error=True)
                 elif kind == "exit":
                     if payload not in (0, None):
                         self._failed = True
-                        self.status.set(self.t("ui:failed_exit", "failed") + f" (exit {payload})")
-                        self.status_label.configure(style="Error.TLabel")
+                        self._set_status(self.t("ui:failed_exit", "failed") + f" (exit {payload})", error=True)
                 elif kind == "finished":
                     self._finish()
         except queue.Empty:
@@ -1311,8 +1380,7 @@ class App:
             # time hint so it does not look frozen (the slow part is ~1-3 min at max effort)
             self.progress.configure(mode="indeterminate")
             self.progress.start(15)
-            self.status.set(self.t("ui:compressing", "compressing... (1-3 min)"))
-            self.status_label.configure(style="Muted.TLabel")
+            self._set_status(self.t("ui:compressing", "compressing... (1-3 min)"))
             return
         self.progress.stop()
         self.progress.configure(mode="determinate")
@@ -1323,12 +1391,10 @@ class App:
             # that.  Surface it instead of silently rewinding the bar to 0, which is what hid the original
             # "weapon effects / loot shuffle" drift for so long.
             self._log(f"# progress: unknown phase {phase!r} (not in phases.py)", True)
-            self.status.set(phase)
-            self.status_label.configure(style="Muted.TLabel")
+            self._set_status(phase)
             return
         self.progress["value"] = round(100 * index / max(1, len(PHASES) - 1))
-        self.status.set(f"{index + 1}/{len(PHASES)}  " + self.t(f"phase:{phase}", phase))
-        self.status_label.configure(style="Muted.TLabel")
+        self._set_status(f"{index + 1}/{len(PHASES)}  " + self.t(f"phase:{phase}", phase))
 
     def _log(self, line: str, head: bool) -> None:
         self.log.configure(state="normal")
@@ -1336,7 +1402,7 @@ class App:
         self.log.see("end")
         self.log.configure(state="disabled")
         if head and not self.running:
-            self.status.set(line.lstrip("#").strip()[:110])
+            self._set_status(line.lstrip("#").strip()[:110])
 
     def _open_output(self) -> None:
         out = (self.vars["output"].get() or "").strip()
@@ -1604,7 +1670,7 @@ class App:
         self.progress.stop()
         self.progress.configure(mode="determinate")
         if not self._failed:
-            self.status.set(self.t("ui:done", "done"))
+            self._set_status(self.t("ui:done", "done"))
             # only a completed run may fill the bar: a run that died in the weapons pass used to end at
             # 100 % with a full bar and the word "failed" next to it, which reads as "finished"
             self.progress["value"] = 100

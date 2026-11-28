@@ -617,7 +617,7 @@ def main(argv: list[str] | None = None, progress=None, quiet: bool = False) -> i
             elines.append(f"# seed={seed}")
             elines += enemy_drops.EnemyDrops(reg).randomize(
                 rng, v["enemy_drop_rolls"], v["enemy_drop_chance"], _kinds(v["enemy_drop_kinds"]),
-                v["unique_drops"], v["material_drops"], v["unique_rate"] / 100)
+                v["unique_drops"], v["material_drops"], v["unique_rate"] / 100, v["enemy_drop_mode"])
             print("\n".join(l for l in elines if l.startswith("#")))
 
         dw_lines: list[str] = []       # on-pickup reroll: fresh random weapons in the drop lots
@@ -834,8 +834,8 @@ def main(argv: list[str] | None = None, progress=None, quiet: bool = False) -> i
         if v["simulate"]:
             say(phases.LOOT_SIMULATION)
             print("\n".join(enemy_drops.sample(reg, rng, v["simulate"], v["enemy_drop_rolls"],
-                                                   v["enemy_drop_chance"]
-                                                   or enemy_drops.DEFAULT_CHANCE)))
+                                                   v["enemy_drop_chance"] or enemy_drops.DEFAULT_CHANCE,
+                                                   v["enemy_drop_mode"])))
         say(phases.DONE)
         return 0
     out = Path(v["output"])

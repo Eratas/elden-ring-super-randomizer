@@ -135,6 +135,9 @@ def build() -> erreg.Regulation:
     weapon(33000000, 57, [0], 6)              # Glintstone Staff
     weapon(34000000, 61, [0], 6)              # Finger Seal
     weapon(7000000, 3, [0], 1, material=1)    # Falchion: 1 row, reinforceable -> somber target
+    weapon(7100000, 5, [0, 11], 1, material=1)  # Eclipse Shotel: base + Blood row, as in Reforged
+    for a in (0, 11):
+        W.set(W.by_id[7100000 + a * 100], "disableGemAttr", 1)
     weapon(6000000, 13, [0], 2, material=-1)  # Bloody Helice: 1 row, no material -> unique
     weapon(24000000, 87, [0], 7)              # Torch (excluded)
     _finalize(W)
@@ -273,6 +276,22 @@ def run() -> None:
     W = reg._params["EquipParamWeapon"]
     check(_variants(W, 7000000) == 13, f"--somber-infusable: Falchion has {_variants(W, 7000000)} rows, want 13")
     check(any("7000000" in ln for ln in out), "--somber-infusable: no report line for the synthesised weapon")
+    # A partially patched somber weapon (Sword of Milos / Eclipse Shotel pattern) must be completed
+    # without replacing the ids an existing save may point at, and both mount gates must be cleared:
+    # gemMountType alone allows a gem, disableGemAttr still forbids changing its attribute.
+    check(_variants(W, 7100000) == 13,
+          f"--somber-infusable: partial block has {_variants(W, 7100000)} rows, want 13")
+    for a in range(13):
+        r = W.by_id.get(7100000 + a * 100)
+        if r is None:
+            continue
+        check(W.get(r, "gemMountType") == 2,
+              f"--somber-infusable: row {7100000 + a * 100} has gemMountType "
+              f"{W.get(r, 'gemMountType')}, want 2")
+        check(W.get(r, "disableGemAttr") == 0,
+              f"--somber-infusable: row {7100000 + a * 100} still forbids gem attributes")
+    check(any("7100000" in ln and "11 rows" in ln for ln in out),
+          "--somber-infusable: no report line for the partially patched weapon")
 
     # --- loot variants: the runtime manifest must survive the weapon pass ---
     reg = build()
@@ -427,14 +446,14 @@ def run() -> None:
     # --- enemy drops change the lot rows; HP pass changes NpcParam.hp ---
     reg = build()
     ed = enemy_drops.EnemyDrops(reg)
-    ed.randomize(random.Random(1), rolls=2, chance=100)
+    ed.randomize(random.Random(1), rolls=2, chance=100, mode="replace")
     after = ed.L.get(ed.L.by_id[300000000], "lotItemId01")
     check(isinstance(after, int), "enemy drops: lot row unreadable after randomize")
 
     # --- enemy drops are dice, not a promise: N rows at P% each, and 0 rolls is the only guarantee ---
     reg = build()
     ed = enemy_drops.EnemyDrops(reg)
-    lines = ed.randomize(random.Random(1), rolls=2, chance=40)
+    lines = ed.randomize(random.Random(1), rolls=2, chance=40, mode="replace")
     lot = ed.run(300000000)
     dice = [r for r in lot if ed.L.get(r, "lotItemId01") > 0]
     check(len(dice) >= 2, f"enemy drops: {len(dice)} dice rows for rolls=2, expected at least 2")
@@ -450,13 +469,28 @@ def run() -> None:
 
     reg = build()
     ed = enemy_drops.EnemyDrops(reg)
-    ed.randomize(random.Random(1), rolls=0)          # 0 (or an empty field) = one sure item a kill
+    ed.randomize(random.Random(1), rolls=0, mode="replace")   # 0 = one sure item a kill
     sure = [r for r in ed.run(300000000) if ed.L.get(r, "lotItemId01") > 0]
     check(bool(sure), "enemy drops: rolls=0 produced no drop at all")
     for r in sure:
         check(ed.L.get(r, "lotItemBasePoint01") == enemy_drops.CERTAIN
               and ed.L.get(r, "lotItemBasePoint02") == 0,
               "enemy drops: rolls=0 is not a certain single slot")
+
+    # --- add mode: an addition to the vanilla table, not a rewrite of it ---
+    reg = build()
+    ed = enemy_drops.EnemyDrops(reg)
+    vanilla = {r.id: bytes(r.data) for r in ed.L.rows}
+    lines = ed.randomize(random.Random(3), rolls=2, chance=50)  # default mode is "add"
+    for rid, data in vanilla.items():
+        check(bytes(ed.L.by_id[rid].data) == data,
+              f"enemy drops add mode rewrote a vanilla row: {rid}")
+    added = [r.id for r in ed.L.rows if r.id not in vanilla]
+    check(len(added) == 2, f"enemy drops add mode appended {len(added)} rows, expected 2 "
+                           "(the second lot shares the first one's row chain)")
+    check(all(rid > 300000001 for rid in added), f"enemy drops add mode wrote inside a lot: {added}")
+    check(any("vanilla rows untouched" in line for line in lines),
+          "enemy drops add mode report does not say vanilla rows were left alone")
 
     # --- randomized dropped weapons: drop slots hold fresh pool weapons ---
     def _two_drop_world():

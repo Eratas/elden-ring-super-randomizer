@@ -8,10 +8,11 @@ The Item and Enemy Randomizer swaps the two slots around and clears most one-tim
 
 For every lot an NpcParam row points at (1361 in vanilla 1.17.1; rows nothing points at are cut content and
 stay as they are):
-  - the lot is given exactly `rolls` rows, each holding one random item at `chance` percent and otherwise
-    "nothing", so every kill rolls that many independent dice and can give 0 to `rolls` items.  Rows are
-    filled, emptied or appended as needed; `rolls` of 0 (or an empty field) means one guaranteed item per
-    kill instead, which is the same as one roll at 100 percent;
+  - by default the vanilla rows are left alone and the lot is *added to*: `rolls` new rows, each holding
+    one random item at `chance` percent and otherwise "nothing", are appended after it wherever there
+    is a free id.  A lot with no room is reported, never evicted.  `--enemy-drop-mode replace` selects
+    the old destructive behaviour: the lot is given exactly `rolls` rows, filled, emptied or appended as
+    needed; `rolls` of 0 (or an empty field) means one guaranteed item per die, the same as 100 percent;
   - a row with a getItemFlagId is a one-time drop (the Alabaster Lord's sword, the Banished Knight's Dragon
     Communion Seal, the Silver Tear Orbs' Larval Tears; the item randomizer's own placements) and is left
     alone, item and chance, as is a row holding a key item (belt and braces: the item randomizer may put a key
@@ -204,11 +205,18 @@ class EnemyDrops:
 
     def randomize(self, rng: random.Random, rolls: int | None = DEFAULT_ROLLS, chance: int = DEFAULT_CHANCE,
                   kinds: set[int] | None = None, unique_drops: bool = False,
-                  material_drops: bool = False, unique_rate: float = UNIQUE_CHANCE) -> list[str]:
-        """Every lot gets exactly `rolls` dice, each one a random item at `chance` percent and nothing otherwise, so a
-           kill drops 0 to `rolls` items.  `rolls` of 0 or None gives one guaranteed item per kill instead, which is
-           one die at 100 percent.  Nothing is ever forced to drop unless that guaranteed mode is chosen.  `kinds`
-           restricts the item categories."""
+                  material_drops: bool = False, unique_rate: float = UNIQUE_CHANCE,
+                  mode: str = "add") -> list[str]:
+        """Roll `rolls` extra dice per lot, each a random item at `chance` percent and nothing otherwise.
+
+           mode="add" (the default) never writes to a vanilla row: dice are appended after the lot,
+           so every original item, weight and one-time flag survives exactly as it was.  A lot with
+           no free id before the next one is reported as short rather than evicting a vanilla drop.
+           mode="replace" is the old destructive behaviour: each lot is rewritten to exactly `rolls`
+           dice, filling, emptying or appending rows as needed.  `rolls` of 0 or None gives one
+           guaranteed die instead.  `kinds` restricts the item categories."""
+        if mode not in ("add", "replace"):
+            raise ValueError(f"unknown enemy drop mode {mode!r}")
         L = self.L
         rolls = max(0, int(rolls or 0))
         chance = max(1, min(100, int(chance)))
@@ -227,13 +235,18 @@ class EnemyDrops:
         cat_items = {c: [entry for entry in pool if entry[0] == c] for c in POOL_CATEGORIES}
         cats = [c for c in POOL_CATEGORIES if cat_items[c]]
         cat_weights = [CATEGORY_WEIGHT[c] for c in cats]
-        mode = (f"every lot rolls {count} die/dice at {chance}% each: 0 to {count} items per kill, "
-                f"{count * chance / 100:g} on average" if not guaranteed else
-                "every lot drops one item for certain (rolls 0)")
+        additive = mode == "add"
+        mode_text = (f"every lot rolls {count} die/dice at {chance}% each: 0 to {count} items per kill, "
+                     f"{count * chance / 100:g} on average" if not guaranteed else
+                     "every lot drops one item for certain (rolls 0)")
+        if additive:
+            mode_text = ("each lot with room gets " + (f"{count} extra die/dice at {chance}% each"
+                         if not guaranteed else "one extra guaranteed die")
+                         + "; ADD ONLY: no vanilla row is written, dice are appended where there is a free id")
         lines = [f"# enemy drops: lots={len(lots)} (ItemLotParam_enemy rows NpcParam.itemLotId_enemy points at, with the "
                  f"consecutive rows after them: {len(rows)} rows), pool={len(pool)} items ({by_cat[1]} goods, {by_cat[2]} weapons, "
                  f"{by_cat[3]} armor pieces, {by_cat[4]} talismans, {by_cat[5]} ashes of war: every item the input hands out "
-                 f"somewhere, each once); {mode} (one-time drops and rows with a key item stay and do not count)",
+                 f"somewhere, each once); {mode_text} (one-time drops and rows with a key item stay and do not count)",
                  "# lot row  [enemy] vanilla content (Paramdex name)  :  before  ->  after   (chance per item; 'kept' = left alone, "
                  "'+ row' = row appended to the lot)"]
         if len(pool) < 2:
@@ -241,7 +254,7 @@ class EnemyDrops:
             return lines
         done: set[int] = set()
         n_empty: set[int] = set()        # rows that are no roll of their lot: emptied or left alone
-        n = {"rows": 0, "kept": 0, "added": 0, "emptied": 0, "short": 0}
+        n = {"rows": 0, "kept": 0, "added": 0, "emptied": 0, "short": 0, "vanilla": 0}
         old: dict[int, str] = {}
 
         def draw(used: set[tuple[int, int]] | None = None) -> tuple[int, int, int]:
@@ -314,6 +327,34 @@ class EnemyDrops:
             for r in run:
                 if r.id not in old:
                     old[r.id] = self.describe(r)
+            if additive:
+                if run and run[0].id in done:
+                    # A lot reference into the middle of a chain already handled by an earlier lot:
+                    # its rows are part of that lot's run, so adding here would double the dice.
+                    continue
+                # An addition, not a replacement: every vanilla slot, weight and flag stays exactly
+                # as the input wrote it.  Only new rows after the lot are rolled.  When the next lot
+                # starts too close there is nowhere to put them, say so instead of evicting an item.
+                vanilla = len(run)
+                n["vanilla"] += vanilla
+                n["kept"] += sum(1 for r in run if self.protected(r))
+                added = 0
+                while added < count:
+                    row = append_row(run)
+                    if row is None:
+                        n["short"] += 1
+                        lines.append(f"{'':>10}  lot {k}: only {added} of {count} rolls added, "
+                                     "no free id before the next lot")
+                        break
+                    set_roll(row, used, certain=guaranteed)
+                    done.add(row.id)
+                    n["added"] += 1
+                    added += 1
+                    lines.append(f"{row.id:>10}  + row for lot {k}  :  nothing  ->  {self.describe(row)}")
+                done.update(r.id for r in run)
+                lines.append(f"{k:>10}  lot {k}  :  kept {vanilla} vanilla row(s), added {added} roll(s)"
+                             f"  ({old[run[0].id]})")
+                continue
             active = [r for r in run if r.id in done and r.id not in n_empty]
             need = count - len(active)
             for r in run:
@@ -348,8 +389,11 @@ class EnemyDrops:
                 n["added"] += 1
                 need -= 1
                 lines.append(f"{row.id:>10}  + row for lot {k}  :  nothing  ->  {self.describe(row)}")
-        summary = (f"# rows set to a roll={n['rows']}, rows emptied={n['emptied']}, rows appended={n['added']}, rows left alone={n['kept']}"
-                   + (f", lots short of rolls (no free id)={n['short']}" if n["short"] else ""))
+        summary = ((f"# vanilla rows untouched={n['vanilla']}, protected rows kept={n['kept']}, "
+                    f"rows appended={n['added']}") if additive else
+                   (f"# rows set to a roll={n['rows']}, rows emptied={n['emptied']}, "
+                    f"rows appended={n['added']}, rows left alone={n['kept']}"))
+        summary += (f", lots short of rolls (no free id)={n['short']}" if n["short"] else "")
         lines.insert(2, summary)
         return lines
 
@@ -463,7 +507,7 @@ def randomize_hp(reg: erreg.Regulation, rng: random.Random, mode: str, lo: int |
 
 
 def sample(reg: erreg.Regulation, rng: random.Random, count: int, rolls: int | None = None,
-           chance: int = DEFAULT_CHANCE) -> list[str]:
+           chance: int = DEFAULT_CHANCE, mode: str = "add") -> list[str]:
     """The loot simulator: `count` random kills, each drop row rolled at its own chance.
 
     The roll mirrors what the game does with a lot - every row is independent and a row drops one of its
@@ -474,10 +518,16 @@ def sample(reg: erreg.Regulation, rng: random.Random, count: int, rolls: int | N
     lots = ed.lots()
     if not lots or count < 1:
         return ["# loot simulation: no enemy drop lots"]
-    model = (f"the roll settings were {rolls} rolls at {chance}% each, so 0 to {rolls} items per kill"
-             if rolls else "the roll settings were one guaranteed item per kill")
+    if mode == "add":
+        model = (f"the {rolls} extra dice at {chance}% each add 0 to {rolls} items on top of the vanilla "
+                 "drop" if rolls else "one extra guaranteed item is added on top of the vanilla drop")
+        note = "Vanilla drops are still there; only extra items are random."
+    else:
+        model = (f"the roll settings were {rolls} rolls at {chance}% each, so 0 to {rolls} items per kill"
+                 if rolls else "the roll settings were one guaranteed item per kill")
+        note = "Each line is one kill, exactly as the game would roll it - nothing is forced to drop."
     lines = [f"# loot simulation: {count} random kills. {model}.",
-             "# Each line is one kill, exactly as the game would roll it - nothing is forced to drop.",
+             f"# {note}",
              "# enemy  :  what dropped"]
     total = 0
     for n in range(1, count + 1):

@@ -286,7 +286,7 @@ from it. Keep this table in step with that file.
 | 15 | spells | `Magic` | `--spells` / `--no-spells`, `--mode`, `--split-anim`; `--spell-stats` runs inside this pass |
 | 16 | flask locations | `ItemLotParam_map`, `ItemLotParam_enemy`, `ShopLineupParam` | `--random-flask-locations`, `--flask-where` |
 | 17 | starting items | item lot 2000 (`ItemLotParam_map`) | `--start-with-bell`, `--start-with-lantern` |
-| 18 | boss scaling | `NpcParam` | `--boss-hp-scale`, `--boss-rune-scale`, `--couple-runes-to-hp`, `--boss-min-runes` |
+| 18 | boss scaling | `NpcParam` | `--boss-scale`, `--boss-hp-scale`, `--boss-rune-scale`, `--couple-runes-to-hp`, `--boss-min-runes` |
 | — | loot simulation | reads the tables, writes nothing | `--simulate N` |
 
 `--repack` runs none of them: it rewrites the input unchanged, which repairs a file another tool wrote in
@@ -475,7 +475,8 @@ Because the tiers are fractions, the same curve works for a +25 weapon and a +10
 
 **Bosses (`--loot-boss-bonus`).** Bosses roll from a better curve. An enemy counts as a boss when its
 `NpcParam.isSoulGetByBoss` flag is set; `--boss-min-runes N` additionally treats every enemy worth N runes
-or more in the unmodified game as one.
+or more in the unmodified game as one. In the window this field needs Scale boss HP and runes ticked;
+with that switch off the saved threshold is ignored by loot levels too.
 
 | Setting | Ordinary enemies | Bosses |
 |---|---|---|
@@ -490,20 +491,26 @@ caps every drop at +N (0 = no cap).
 
 ### Loot and upgrade levels
 
-* **`--random-enemy-drops`** — reroll every enemy's drop table. Each enemy gets `--enemy-drop-rolls`
-  independent rolls (default 3) and every roll lands at `--enemy-drop-chance` percent (default 25), so a
-  kill yields 0–3 items and 0.75 on average; nothing is guaranteed. The chance that a kill gives nothing
-  is (1 − P/100)^N. `--enemy-drop-rolls 0` (or an empty field in the window) switches to one guaranteed
-  item per kill, which is the same as one roll at 100%. The categories are weighted (goods 40, weapons
-  25, armour 20, talismans 10, Ashes of War 5) and the same item never appears twice in one lot. The pool
-  is every item the input hands out somewhere: pickups, rewards, gifts, shops and its own drop tables,
-  with key items, Great Runes, letters and the flasks excluded. Rows that already hold a key item
-  (`goodsType` 1) and one-time flag awards are left alone. `--enemy-drop-kinds` restricts the categories.
-* **`--enemy-drop-rolls N` / `--enemy-drop-chance P`** — N dice per enemy, each landing at P%. A lot is
-  given exactly N rows, filled, emptied or appended as needed, and the added rows take ids above every
-  existing one; the game caps a lot at 64 rows, and the tool refuses to add a row that would cross that
-  cap. The two settings are independent of `--random-loot-levels`, which then sets the upgrade level of
-  any weapon that drops.
+* **`--random-enemy-drops`** — give every enemy extra random loot. By default this is an **addition**:
+  vanilla rows are never written, so every original item, weight and one-time flag survives exactly as
+  it was, and the extra dice go into new rows after the lot. Each die lands at `--enemy-drop-chance`
+  percent (default 25), so a kill gives its usual loot plus 0–N extras (0.75 on average at the defaults).
+  A lot that runs into the next one has no free id; the tool leaves it alone and says so in drops.txt
+  instead of deleting a vanilla drop. `--enemy-drop-mode replace` restores the old behaviour of
+  rewriting every unprotected drop table to exactly N dice — use it to reproduce an older seed. In
+  either mode `--enemy-drop-rolls 0` (or an empty field in the window) means one guaranteed item per
+  die. The categories are weighted (goods 40, weapons 25, armour 20, talismans 10, Ashes of War 5) and
+  the same item never appears twice in one lot. The pool is every item the input hands out somewhere:
+  pickups, rewards, gifts, shops and its own drop tables, with key items, Great Runes, letters and the
+  flasks excluded. One-time flag awards and rows with key items are left alone. `--enemy-drop-kinds`
+  restricts the categories.
+* **`--enemy-drop-mode add|replace`** — `add` (the default) appends dice without touching the vanilla
+  table; `replace` fills, empties and truncates lots until each has exactly `--enemy-drop-rolls` rows.
+  Because `add` appends, running it twice on an already-randomized input adds another set of dice.
+* **`--enemy-drop-rolls N` / `--enemy-drop-chance P`** — N dice per enemy, each landing at P%. Added
+  rows take ids above every existing one; the game caps a lot at 64 rows, and the tool refuses to add
+  a row that would cross that cap. The two settings are independent of `--random-loot-levels`, which
+  then sets the upgrade level of any weapon that drops.
 * **`--unique-drops` / `--unique-rate`** — `--unique-drops` is the switch: off (the default), no random
   drop is ever a unique weapon. On, every item that actually drops rolls the rate: a whole percent from
   1 to 20 (default 3). The rate is per dropped item, not per roll, so at the default 3 × 25% settings
@@ -512,6 +519,10 @@ caps every drop at +N (0 = no cap).
 * **`--random-enemy-hp`** — `NpcParam.hp` of every enemy with hit points: `shuffle`, `range`, `bands`
   (weak / normal / strong tiers), or `balanced` (every enemy stays within 0.75–1.5× vanilla).
 * **`--random-runes`** — `NpcParam.getSoul`: `shuffle`, `range`, or `bands`.
+* **`--boss-scale`** — turns boss HP and rune scaling on in the window. The two range fields and the boss
+  rune threshold are greyed out until it is ticked; it is off by default, so a fresh install never changes
+  boss values. On the command line an explicit `--boss-hp-scale` / `--boss-rune-scale` /
+  `--boss-min-runes` flag enables it automatically, so older command lines keep working.
 * **`--boss-hp-scale lo,hi` / `--boss-rune-scale lo,hi`** — multiply boss HP / rune bounties by a factor
   drawn from the range (1.0,1.0 = off), so bosses stay worth the fight after a shuffle.
 * **`--couple-runes-to-hp`** — recompute rune bounties from the (randomized) HP, keeping each enemy's

@@ -327,6 +327,31 @@ def choices_problems(packs: dict[str, dict[str, str]]) -> list[str]:
     return problems
 
 
+def english_tip_problems() -> list[str]:
+    """Every option needs a real English tip, not just a bare label.
+
+    The pack gate only sees keys that some pack defines, so a new option with no English tip used to
+    ship with the label as its hover text.  Depth is checked the same way as for packs: at least two
+    non-empty paragraphs, so a one-line placeholder cannot satisfy the rule.
+    """
+    try:
+        import options
+        from tips import TIPS
+    except Exception as error:
+        return [f"could not import options/tips to cross-check English depth: {error}"]
+    problems: list[str] = []
+    for o in options.OPTIONS:
+        tip = TIPS.get(o.key)
+        if not tip:
+            problems.append(f"no English tip for {o.key}")
+            continue
+        parts = [p.strip() for p in tip.split("\n\n")]
+        if len(parts) < MIN_PARAGRAPHS or any(not p for p in parts):
+            problems.append(f"English tip for {o.key}: {len(parts)} non-empty paragraph(s), "
+                            f"want at least {MIN_PARAGRAPHS}")
+    return problems
+
+
 def check_coverage(reference: set[str]) -> list[str]:
     """Cross-check the union of packs against what the engine and the option table ask for.
 
@@ -527,6 +552,10 @@ def report(packs: dict[str, dict[str, str]], min_tip: int, quiet: bool = False,
         problems_total.append(problem)
 
     for problem in untranslated_tip_problems(packs):
+        print(f"        - {problem}")
+        problems_total.append(problem)
+
+    for problem in english_tip_problems():
         print(f"        - {problem}")
         problems_total.append(problem)
 
