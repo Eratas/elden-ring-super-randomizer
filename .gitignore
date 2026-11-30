@@ -34,3 +34,4 @@ mods/shops-periodic/dist/
 /shops_periodic_fixture.txt
 # local scratch space (audit dumps, one-off notes)
 /Temp/
+/.kilo/
