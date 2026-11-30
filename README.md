@@ -876,13 +876,11 @@ code 0 means all green.
 page is generated from this file:
 
 ```bat
-python tools\md2nexus.py    rem rewrite NEXUS_DESCRIPTION.txt + NEXUS_DESCRIPTION.strict.txt
+python tools\md2nexus.py    rem rewrite NEXUS_DESCRIPTION.txt
 ```
 
-Never edit either file by hand. Two artifacts come out of the same README: `NEXUS_DESCRIPTION.txt` wraps
-fenced blocks in the `code` tag (what Nexus's own converters emit), and `NEXUS_DESCRIPTION.strict.txt`
-wraps them in a quote block instead, because `code` is the one tag this renderer emits that the Nexus
-wiki does not document. The two are identical apart from those 11 wrappers and the callout at the top,
-which the strict render leaves as a plain paragraph so that a quote block in the strict file always
-means a fenced block. The gate re-renders both and fails if either drifts, so the description on the
-mod page cannot silently go stale.
+Never edit `NEXUS_DESCRIPTION.txt` by hand. It is generated from this README: fenced blocks are wrapped
+in the `code` tag (what Nexus's own converters emit). The gate re-renders it and fails if it drifts, so
+the description on the mod page cannot silently go stale. For a zero-risk first paste you can render a
+wiki-safe variant (fenced blocks become quote blocks) with `python tools\md2nexus.py --stdout --strict-tags`;
+only the normal render is written and checked.

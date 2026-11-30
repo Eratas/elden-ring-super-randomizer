@@ -22,7 +22,7 @@ EXE = "EldenRingSuperRandomizer.exe"
 DLLS = ("loot_variants.dll", "shops_periodic.dll")
 DLL = DLLS[0]                                   # required warning; the other native is optional too
 INIS = ("loot_variants.ini", "shops_periodic.ini")
-DOCS = ("README.md", "NEXUS_DESCRIPTION.txt", "NEXUS_DESCRIPTION.strict.txt")
+DOCS = ("README.md", "NEXUS_DESCRIPTION.txt")
 
 
 def collect_release_files(dist: Path) -> list[Path]:

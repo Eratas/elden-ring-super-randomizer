@@ -7,22 +7,19 @@ a README.md cannot simply be pasted into a mod page.  The usual answer is a conv
 *generated* file rather than a second hand-written one: two documents describing the same tool drift the
 first time either is edited.
 
-    python tools/md2nexus.py            # rewrite NEXUS_DESCRIPTION.txt (and .strict.txt) from README.md
-    python tools/md2nexus.py --check    # exit 1 if either checked-in file is stale (gate.py runs this)
-    python tools/md2nexus.py --stdout   # print the normal render instead of writing
-    python tools/md2nexus.py --stdout --strict-tags   # ... the wiki-tags-only render
+    python tools/md2nexus.py            # rewrite NEXUS_DESCRIPTION.txt from README.md
+    python tools/md2nexus.py --check    # exit 1 if the checked-in file is stale (gate.py runs this)
+    python tools/md2nexus.py --stdout   # print the render instead of writing
+    python tools/md2nexus.py --stdout --strict-tags   # ... a wiki-tags-only render for inspection
 
-Two artifacts are generated from the same README:
+One artifact is generated from the README:
 
-    NEXUS_DESCRIPTION.txt         the normal render; fenced blocks use [code]
-    NEXUS_DESCRIPTION.strict.txt  fenced blocks use [quote] instead
+    NEXUS_DESCRIPTION.txt         fenced blocks use [code]
 
-[code] is what Nexus's own Markdown->BBCode converters emit, but it is *not* in the Nexus wiki's tag
-list, so it could not be verified against the live site.  The strict render uses only tags the wiki
-documents, at the cost of code blocks looking like quotes.  A Markdown blockquote (`> text`) is a
-[quote] in the normal render and a plain paragraph in the strict one, so that a [quote] in the strict
-file always means a fenced block.  Both are generated and both are checked by the gate, so neither can
-rot: use the strict one for a first upload if you want zero risk.
+[code] is what Nexus's own Markdown->BBCode converters emit.  It is *not* in the Nexus wiki's tag
+list, so it cannot be used on the wiki; the mod description editor accepts it.  `--stdout --strict-tags`
+renders a wiki-safe variant (fenced blocks become [quote]) for a zero-risk first paste, but only the
+normal render is written and checked, so the description cannot rot.
 
 Mapping (only tags the Nexus wiki documents, plus [code]):
 
@@ -48,7 +45,6 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 SOURCE = ROOT / "README.md"
 TARGET = ROOT / "NEXUS_DESCRIPTION.txt"
-STRICT_TARGET = ROOT / "NEXUS_DESCRIPTION.strict.txt"
 
 # BBCode tags permitted in a render, a superset of what the renderer emits.  All are in the Nexus
 # wiki's tag list except [code]:
@@ -343,7 +339,7 @@ def main(argv: list[str]) -> int:
         return 0
 
     stale: list[str] = []
-    for target, use_strict in ((TARGET, False), (STRICT_TARGET, True)):
+    for target, use_strict in ((TARGET, False),):
         rendered = render(markdown, strict=use_strict)
         bad = problems(rendered, strict=use_strict)
         if bad:
@@ -362,7 +358,7 @@ def main(argv: list[str]) -> int:
         if stale:
             print(f"md2nexus: stale - run 'python tools/md2nexus.py': {', '.join(stale)}")
             return 1
-        print("md2nexus: both Nexus descriptions are current")
+        print("md2nexus: Nexus description is current")
     return 0
 
 

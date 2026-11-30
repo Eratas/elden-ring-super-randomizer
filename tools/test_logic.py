@@ -1455,7 +1455,7 @@ def test_nexus_doc() -> None:
         check(md2nexus.stray_source_tags(source) == [],
               f"README.md contains literal BBCode outside a fenced block: "
               f"{md2nexus.stray_source_tags(source)}")
-        for target, strict in ((md2nexus.TARGET, False), (md2nexus.STRICT_TARGET, True)):
+        for target, strict in ((md2nexus.TARGET, False),):
             if not target.is_file():
                 check(False, f"{target.name} is missing - run: python tools/md2nexus.py")
                 continue
