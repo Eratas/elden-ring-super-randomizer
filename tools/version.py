@@ -11,7 +11,7 @@ import re
 import sys
 from pathlib import Path
 
-__version__ = "1.0.16"
+__version__ = "1.0.17"
 
 HERE = Path(__file__).resolve().parent
 
