@@ -227,7 +227,7 @@ TIPS: dict[str, str] = {
     # ------------------------------------------------------------------ prices and shops
     "random_shop_stock": (
         "Fills every merchant slot with a different item from the same kind of stock.\n\n"
-        "Each slot of ShopLineupParam is drawn from a curated pool of its own category, so a slot that "
+        "Each slot of ShopLineupParam is drawn from a curated pool of its category, so a slot that "
         "sold smithing stones can sell a weapon and the next seed gives it something else. The price, "
         "the stock limit and the cost type stay on the slot, so the new item sells at the old slot's "
         "price. The pools only hold items with a real use, no debug or NPC rows, no \"Type N\" "
@@ -367,7 +367,7 @@ TIPS: dict[str, str] = {
         "Gives every weapon row zero to two real statuses.\n\n"
         "The pool is built from the loaded regulation rather than from fixed ids: every candidate is "
         "checked against SpEffectParam, must carry a build-up value above zero, and the ids the input's "
-        "own weapons already use are always accepted. That is what prevents a passive that reads "
+        "own weapons already use are always accepted. This prevents a passive that reads "
         "\"Poison (0)\" on a mod that renumbers its effect rows. A row never repeats a status family, "
         "the matching effect text is written with each status, and a slot that the game adds the "
         "upgrade level to receives only the base id of a growing series. 25% of rows get none, 55% one "
@@ -413,7 +413,7 @@ TIPS: dict[str, str] = {
         'already required when it had any, and sometimes a new one. Values usually start from the '
         "weapon's own vanilla requirement and are multiplied by the mode's band - tight 0.85 to 1.15, "
         'normal 0.70 to 1.45, wild 0.50 to 2.00 - with occasional vanilla values of that attribute '
-        "from other weapons. The total is capped at 1.4, 1.8 or 2.5 times the weapon's own vanilla "
+        "from other weapons. The total is capped at 1.4, 1.8 or 2.5 times the weapon's vanilla "
         'total, 60 at most, so a dagger stays cheap and a colossal stays demanding. Rows vanilla left '
         'at zero get a small spread instead.'
         "\n\n"
@@ -605,11 +605,11 @@ TIPS: dict[str, str] = {
     # ------------------------------------------------------------------ loot and drops
     "random_enemy_drops": (
         "Gives every enemy extra random loot from the game's own item pools. By default the vanilla "
-        "drops stay where they are and the random dice are added after them.\n\n"
-        "Each added die has its own chance of producing an item, so a kill can give its usual loot, "
-        "nothing extra, or several extra items. Items are drawn from five weighted categories (goods "
+        "drops stay put and the extra dice are added after them.\n\n"
+        "Each die has its own chance of producing an item, so a kill can give its usual loot, "
+        "nothing extra, or several extra items. Items come from five weighted categories (goods "
         "40, weapons 25, armor 20, talismans 10, Ashes of War 5), a lot never repeats an item it "
-        "already rolled in this pass, and one-time flag drops and rows with key items are left "
+        "already rolled this pass, and one-time flag drops and key-item rows are left "
         "untouched. The pool is every item the input hands out somewhere: pickups, rewards, gifts, "
         "shops and its own drop tables. Choose Replace in How enemy drops change for the old behaviour "
         "that rewrites the vanilla rows.\n\n"
@@ -645,7 +645,7 @@ TIPS: dict[str, str] = {
         'How often each added drop die produces an item, in percent.'
         "\n\n"
         'From 1 to 100, applied to every die including the first, so a die is a guaranteed item at '
-        '100 and never lands at 0; the rolls setting decides how many dice there are. With the '
+        '100 and never lands at 0; the rolls setting sets how many dice there are. With the '
         'default add mode the vanilla drops stay exactly as they were, so this chance only governs '
         'the extra items: the chance of no extra item is one minus the chance, raised to the number '
         'of rolls. In replace mode the table is rewritten and the same maths describes the whole '
@@ -661,7 +661,7 @@ TIPS: dict[str, str] = {
         "Weapons, armor, talismans, goods and Ashes of War can be ticked independently, and an empty "
         "selection means all five, which is the default. Rows that award a key item and one-time flag "
         "rewards are left alone whatever this says.\n\n"
-        "Example: ticking weapons and armor only turns every enemy into a gear pinata and removes "
+        "Example: ticking weapons and armor only turns every enemy into a gear piñata and removes "
         "consumable clutter from drops. Requires Randomize enemy drops."
     ),
     "unique_drops": (
@@ -711,7 +711,7 @@ TIPS: dict[str, str] = {
         "The curve picks a band of the weapon's own ceiling first, then a level inside it. common "
         'gives 55% the first band, 28% the next, 12%, 4% and 1% the top band; on a +25 weapon those '
         'are +0 to +2, +3 to +8, +9 to +14, +15 to +19 and +20 to +25. legendary shifts weight to the '
-        'bottom with 70%, 20%, 7%, 2.5% and 0.5%, i.e. +0 to +2, +3 to +7, +8 to +13, +14 to +19 and '
+        'bottom with 70%, 20%, 7%, 2.5% and 0.5%, that is +0 to +2, +3 to +7, +8 to +13, +14 to +19 and '
         "+20 to +25. even makes every level equally likely. The same bands scale to a somber weapon's "
         '+10.'
         "\n\n"
@@ -787,7 +787,7 @@ TIPS: dict[str, str] = {
     "loot_variants": (
         'Rerolls a weapon on every pickup, so five copies of one sword are five different swords.'
         "\n\n"
-        'This option writes a small manifest for the optional loot-variants DLL: which affinity rows '
+        'This writes a small manifest for the optional loot-variants DLL: which affinity rows '
         "exist, each weapon's upgrade ceiling and which Ashes fit each row. The DLL draws a fresh "
         'affinity, level and Ash each time the game hands you that weapon, in drops, chests, boss '
         'rewards and shops; the model, icon and moveset stay recognisable. The manifest is bound to '
@@ -814,7 +814,7 @@ TIPS: dict[str, str] = {
         "Enter 1 to 8 here; blank or 0 adds no clones, which is the default. The pass clones "
         "EquipParamProtector rows, changes only the selected stat columns, and copies every appearance "
         "field: model, icons, slot and name. The runtime mod draws one id on each pickup, on top of the "
-        "ordinary +0..+10 reroll.\n\n"
+        "ordinary +0 to +10 reroll.\n\n"
         "Example: four variants of the same helm give four defence profiles under one model. Risk: each "
         "clone costs about 416 bytes before compression; keep the count modest on large modpacks."
     ),

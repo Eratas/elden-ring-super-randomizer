@@ -53,6 +53,11 @@ description matches the README), `test_logic.py`, `test_passes_synthetic.py` (th
 gear / spells / goods / shops / enemy-drop passes on a built regulation), and `lint.py` (ruff's
 pyflakes + syntax checks). Exit code 0 means all green.
 
+`check_packs.py --en` prints the full English source a translator fills — every option label and tip,
+every `ui:`/`dlg:` window and dialog string, and every phase name — and verifies the English tips are
+healthy (present, deep enough, at least two paragraphs). It needs no `lang_<code>.py`, so it is the
+checklist to run before translating anything.
+
 Against a real `regulation.bin` (slow, needs the game's DLL for the kraken round-trip):
 
 ```bat

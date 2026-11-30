@@ -5,6 +5,7 @@
     python tools/check_packs.py --min-tip 120 --strict-structure   # the gate
     python tools/check_packs.py --quiet      # only the verdict
     python tools/check_packs.py --fix        # apply the safe mechanical fixes (writes a .bak)
+    python tools/check_packs.py --en         # the English source to translate, and its health (no packs)
 
 For every `lang_<code>.py` next to this file the check verifies that
 
@@ -29,6 +30,12 @@ For every `lang_<code>.py` next to this file the check verifies that
 Japanese and Chinese are exempt from the script check, because their characters are the point.
 
 Exit code 0 when every check passes, 1 otherwise.  English is the fallback and has no pack.
+
+The window's text lives under three key prefixes: `opt:<key>:label` / `opt:<key>:tip` (the option
+table and tips.py), `ui:<name>` (window chrome in ui/app.py) and `dlg:<name>` (dialogs in ui/app.py
+and ui/lootdialog.py).  `check_coverage` requires every `opt:` and `ui:` key in some pack; `dlg:`
+keys are optional and fall back to English until translated.  `--en` prints the full English source
+(every prefix, plus phase names) so a translator has one checklist to work from.
 """
 from __future__ import annotations
 
@@ -508,6 +515,90 @@ def fix_packs(packs: dict[str, dict[str, str]], only: set[str] | None = None) ->
     return changed
 
 
+def _source_translation_keys() -> dict[str, str]:
+    """Map every `ui:`/`dlg:` key the window translates to its English fallback, via the AST.
+
+    `.t(key, fallback)` calls in ui/app.py and ui/lootdialog.py carry the English text as the second
+    argument; the AST folds implicit string concatenation, so a multi-line fallback is captured whole.
+    A key whose fallback is not a plain string is listed with an empty English column.  Report aid only:
+    a key it cannot read is still listed by name, never dropped.
+    """
+    keys: dict[str, str] = {}
+    for rel in ("ui/app.py", "ui/lootdialog.py"):
+        path = HERE / rel
+        try:
+            tree = ast.parse(path.read_text(encoding="utf-8"))
+        except (OSError, SyntaxError):
+            continue
+        for node in ast.walk(tree):
+            if not (isinstance(node, ast.Call) and node.args
+                    and isinstance(node.func, ast.Attribute) and node.func.attr == "t"):
+                continue
+            key_node = node.args[0]
+            if not (isinstance(key_node, ast.Constant) and isinstance(key_node.value, str)
+                    and key_node.value.startswith(("ui:", "dlg:"))):
+                continue
+            fallback = ""
+            if (len(node.args) >= 2 and isinstance(node.args[1], ast.Constant)
+                    and isinstance(node.args[1].value, str)):
+                fallback = node.args[1].value
+            keys.setdefault(key_node.value, fallback)
+    return keys
+
+
+def english_source_report(min_tip: int) -> int:
+    """Print the English source a translator fills, and flag any unhealthy English tip.
+
+    This is the pre-translation checklist: every option label and tip, every window and dialog string
+    and every phase name, with the English text and (for tips) its length and paragraph count.  A tip
+    that is missing, under `min_tip` characters, or not at least MIN_PARAGRAPHS paragraphs is flagged, so
+    the English source is proven healthy before a single pack is translated.  Needs no lang_<code>.py.
+    """
+    try:
+        import options
+        from tips import TIPS
+    except Exception as error:  # options/tips sit next to us; a failure here is a real problem
+        print(f"could not import options/tips: {error}")
+        return 1
+    problems: list[str] = []
+    print("=== option labels ===")
+    for o in options.OPTIONS:
+        print(f"opt:{o.key}:label\t{o.label}")
+    print("\n=== option tips (English source) ===")
+    for o in options.OPTIONS:
+        tip = TIPS.get(o.key, "")
+        paras = len([p for p in tip.split("\n\n") if p.strip()])
+        flag = ""
+        if not tip:
+            flag = "  [MISSING]"
+            problems.append(f"no English tip for {o.key}")
+        else:
+            if min_tip and len(tip) < min_tip:
+                flag += f"  [THIN <{min_tip}]"
+                problems.append(f"English tip {o.key} is {len(tip)} chars (<{min_tip})")
+            if paras < MIN_PARAGRAPHS:
+                flag += f"  [PARAS {paras}]"
+                problems.append(f"English tip {o.key} has {paras} paragraph(s), want >= {MIN_PARAGRAPHS}")
+        print(f"opt:{o.key}:tip\t{len(tip):>4} chars, {paras} para{flag}")
+    src = _source_translation_keys()
+    print("\n=== window + dialog strings (ui:/dlg:) ===")
+    for key in sorted(src):
+        text = src[key].replace("\n", " ")
+        print(f"{key}\t{text[:70]}")
+    print("\n=== phase names ===")
+    for phase in phases.PHASES:
+        print(f"phase:{phase}\t{phase}")
+    print()
+    if problems:
+        print(f"FAIL - {len(problems)} English-source problem(s)")
+        for problem in problems:
+            print(f"  - {problem}")
+        return 1
+    print(f"PASS - English source healthy: {len(options.OPTIONS)} option tips, "
+          f"{len(src)} window/dialog strings, {len(phases.PHASES)} phases")
+    return 0
+
+
 def report(packs: dict[str, dict[str, str]], min_tip: int, quiet: bool = False,
            min_tip_cjk: int | None = None, strict_structure: bool = False) -> int:
     if not packs:
@@ -603,7 +694,12 @@ def main(argv: list[str] | None = None) -> int:
                         help="apply the safe mechanical fixes (range hyphen -> en-dash), writing a .bak")
     parser.add_argument("--lang", action="append", default=None, metavar="CODE",
                         help="with --fix, only fix these language codes (repeatable)")
+    parser.add_argument("--en", action="store_true",
+                        help="report the English source to translate (labels, tips, ui:/dlg: strings, "
+                             "phases) and verify it is healthy; needs no lang_<code>.py")
     args = parser.parse_args(argv)
+    if args.en:
+        return english_source_report(args.min_tip)
     packs = load_packs()
     if args.fix:
         fix_packs(packs, set(args.lang) if args.lang else None)

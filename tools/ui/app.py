@@ -320,19 +320,19 @@ class App:
         self.preset_box.pack(side="left", padx=(0, 4))
         self.preset_box.bind("<<ComboboxSelected>>", self._apply_preset)
         Tooltip(self.preset_box, self.t("ui:tip_presets",
-                                        "Pick one to load a whole set of options, then change anything you like. "
-                                        "The window shows what was switched on."))
+                                        "Load a whole set of options in one pick, then change anything you like. "
+                                        "The window shows what the preset switched on."))
         self.save_preset_btn = ttk.Button(top, text=self.t("ui:save_preset", "Save preset"), style="Small.TButton",
                                           command=self._save_preset)
         self.save_preset_btn.pack(side="left", padx=4)
         Tooltip(self.save_preset_btn, self.t("ui:tip_save_preset",
-                                             "Save the current options as a named bundle. It appears in the "
-                                             "dropdown next to the built-in presets."))
+                                             "Save the current options as a named bundle. It joins the "
+                                             "built-in presets in the dropdown."))
         self.delete_preset_btn = ttk.Button(top, text=self.t("ui:delete", "Delete"), style="Small.TButton",
                                             command=self._delete_preset, state="disabled")
         self.delete_preset_btn.pack(side="left", padx=4)
         Tooltip(self.delete_preset_btn, self.t("ui:tip_delete",
-                                               "Remove the selected bundle of yours. Built-in presets cannot be "
+                                               "Delete your selected bundle. Built-in presets cannot be "
                                                "deleted."))
         self.lang_var = tk.StringVar(value=i18n.name_of(self.lang))
         # "Aa" is the one language mark that renders in every font: the globe emoji is not in Segoe UI and
@@ -342,23 +342,24 @@ class App:
                                      values=[label for _code, label in i18n.LANGUAGES])
         self.lang_box.pack(side="right", padx=(0, PAD))
         self.lang_box.bind("<<ComboboxSelected>>", self._change_language)
-        Tooltip(self.lang_box, self.t("ui:tip_lang", "Language of the window only. The reports and the game "
-                                                       "text stay in English. The choice is remembered for "
-                                                       "next time."))
+        Tooltip(self.lang_box, self.t("ui:tip_lang", "Changes the window's language only; the reports and the "
+                                                       "game text stay in English. The choice is remembered "
+                                                       "for next time."))
         self.log_btn = ttk.Button(top, text=self.t("ui:log", "Log"), style="Small.TButton",
                                   command=self._toggle_log)
         self.log_btn.pack(side="right", padx=4)
         Tooltip(self.log_btn, self.t("ui:tip_log", "Show or hide the log of the last run. The status line "
-                                                        "and the progress bar work with or without it."))
+                                                        "and progress bar work either way."))
         copy_log_btn = ttk.Button(top, text=self.t("ui:copy_log", "Copy log"), style="Small.TButton",
                                   command=self._copy_log)
         copy_log_btn.pack(side="right", padx=4)
-        Tooltip(copy_log_btn, self.t("ui:tip_copy_log", "Copy everything the run printed, for a bug report."))
+        Tooltip(copy_log_btn, self.t("ui:tip_copy_log", "Copy everything the last run printed, ready to paste "
+                                                       "into a bug report."))
         reset_btn = ttk.Button(top, text=self.t("ui:reset", "Reset all"), style="Small.TButton",
                                command=self._reset)
         reset_btn.pack(side="right", padx=(4, PAD))
-        Tooltip(reset_btn, self.t("ui:tip_reset", "Put every option back to its default. The lists of paths "
-                                                       "you used are kept."))
+        Tooltip(reset_btn, self.t("ui:tip_reset", "Put every option back to its default. The paths you "
+                                                       "used recently are kept."))
         about_btn = ttk.Button(top, text=self.t("ui:about", "About"), style="Small.TButton",
                                command=self._show_about)
         about_btn.pack(side="right", padx=4)
@@ -374,7 +375,7 @@ class App:
         find_entry = ttk.Entry(fbar, textvariable=self.filter_var)
         find_entry.pack(side="left", fill="x", expand=True, padx=(0, 6), pady=2)
         find_entry.bind("<KeyRelease>", self._on_filter)
-        Tooltip(find_entry, self.t("ui:tip_find_box", "Hide options whose name or text does not match. "
+        Tooltip(find_entry, self.t("ui:tip_find_box", "Hide every option whose name or text does not match. "
                                                        "Clear the box to show everything again."))
         self.root.bind("<Control-f>", lambda _event: find_entry.focus_set())
         self.filter_count = ttk.Label(fbar, text="", style="Muted.TLabel")
@@ -395,7 +396,7 @@ class App:
         self.cmd = ttk.Label(cmd_bar, textvariable=self.cmd_var, style="Mono.TLabel", anchor="w")
         self.cmd.grid(row=0, column=0, sticky="ew", padx=(PAD, 6), pady=(3, 0))
         self.cmd.bind("<Button-1>", self._copy_command)
-        Tooltip(self.cmd, self.t("ui:tip_command", "The command line this window will run. Click to copy it."))
+        Tooltip(self.cmd, self.t("ui:tip_command", "The command line this window will run. Click it to copy."))
 
         # A grid, not a row of pack()-ed labels: pack shares one straight of space, so a long status
         # message used to push every right-hand button off the edge of the window.  Column 0 has a
@@ -422,24 +423,24 @@ class App:
         self.open_btn = ttk.Button(tools, text=self.t("ui:open_output", "Open output folder"),
                                    style="TButton", command=self._open_output)
         self.open_btn.pack(side="left", padx=(0, 8))
-        Tooltip(self.open_btn, self.t("ui:tip_open_output", "Open the folder the output regulation.bin is written to."))
+        Tooltip(self.open_btn, self.t("ui:tip_open_output", "Open the folder the new regulation.bin is written to."))
         self.backup_btn = ttk.Button(tools, text=self.t("ui:backup", "Backup"), style="TButton",
                                      command=self._backup_now)
         self.backup_btn.pack(side="left", padx=(0, 8))
         Tooltip(self.backup_btn, self.t("ui:tip_backup", "Copy your input regulation.bin and msg archives into a "
-                                                         "timestamped backup folder (backups/ next to the program). "
-                                                         "Does not run anything."))
+                                                         "timestamped folder under backups/ beside the program. "
+                                                         "Runs nothing."))
         self.revert_btn = ttk.Button(tools, text=self.t("ui:revert", "Revert"), style="TButton",
                                      command=self._revert)
         self.revert_btn.pack(side="left", padx=(0, 8))
-        Tooltip(self.revert_btn, self.t("ui:tip_revert", "Restore the most recent backup: put your original "
+        Tooltip(self.revert_btn, self.t("ui:tip_revert", "Restore the latest backup, putting your original "
                                                          "regulation.bin and msg archives back where they were."))
 
         self.rollback_btn = ttk.Button(tools, text=self.t("ui:rollback", "Rollback"), style="TButton",
                                        command=self._rollback)
         self.rollback_btn.pack(side="left", padx=(0, 8))
         Tooltip(self.rollback_btn, self.t("ui:tip_rollback", "Pick any saved backup and restore every file in "
-                                                              "it - regulation.bin and the whole msg folder."))
+                                                              "it: regulation.bin and the whole msg folder."))
 
         self.install_btn = ttk.Button(tools, text=self.t("ui:install_dll", "Install DLL"), style="TButton",
                                       command=self._install_dll)
@@ -488,8 +489,7 @@ class App:
         Tooltip(self.repack_btn, self.t("ui:tip_repack", "Rewrite the input unchanged. Repairs a "
                                                         "regulation.bin another tool wrote in a form the "
                                                         "game rejects."))
-        Tooltip(self.run_btn, self.t("ui:tip_run", "Rewrite regulation.bin with every option that is "
-                                                  "switched on."))
+        Tooltip(self.run_btn, self.t("ui:tip_run", "Rewrite regulation.bin with every option switched on."))
 
         self.log = tk.Text(self.root, height=12, wrap="none", background=theme.PANEL, foreground=theme.FG,
                            insertbackground=theme.FG, relief="flat", borderwidth=0,
@@ -859,7 +859,11 @@ class App:
                 if var is None:
                     continue
                 if isinstance(var, tk.BooleanVar):
-                    var.set(bool(value))
+                    # Preset bundles store switches as text ("True"/"False"), and bool("False") is
+                    # True - coerce the string explicitly so an off switch stays off when a preset
+                    # is applied.  A real bool (a bundle built in code) is taken as-is.
+                    var.set(value if isinstance(value, bool)
+                            else str(value).strip().lower() in {"1", "true", "yes", "on"})
                 else:
                     var.set(preset_text(key, value))
             # Saved presets from before the boss switch existed wrote the ranges directly.  Carry
@@ -1223,11 +1227,6 @@ class App:
         finally:
             self.syncing = False
         self._changed()
-
-    def _clear_log(self) -> None:
-        self.log.configure(state="normal")
-        self.log.delete("1.0", "end")
-        self.log.configure(state="disabled")
 
     def _toggle_log(self) -> None:
         """Show or hide the log.  It is packed above the bottom block, so the buttons stay reachable."""
@@ -1716,6 +1715,7 @@ class App:
                    command=_copy).pack(side="left")
         ttk.Button(btns, text=self.t("ui:close", "Close"),
                    command=win.destroy).pack(side="right")
+        win.bind("<Escape>", lambda _event: win.destroy())
         win.grab_set()
         win.focus_set()
 

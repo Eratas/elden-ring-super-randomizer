@@ -98,11 +98,17 @@ class LootDialog:
         bar.pack(fill="x", padx=10, pady=8)
         ttk.Label(bar, text=self.app.t("dlg:kills", "Kills to simulate")).pack(side="left")
         self.count = tk.StringVar(value="20")
-        ttk.Spinbox(bar, from_=1, to=200, width=5, textvariable=self.count).pack(side="left", padx=(6, 12))
+        kills = ttk.Spinbox(bar, from_=1, to=200, width=5, textvariable=self.count)
+        kills.pack(side="left", padx=(6, 12))
+        Tooltip(kills, self.app.t("dlg:tip_kills", "How many random enemies to roll. Each line shows what one "
+                                               "kill dropped."))
         ttk.Label(bar, text=self.app.t("dlg:seed", "Seed")).pack(side="left")
         seed = self.app.vars.get("seed")
         self.seed = tk.StringVar(value=str(seed.get()) if seed is not None else "")
-        ttk.Entry(bar, textvariable=self.seed, width=12).pack(side="left", padx=(6, 12))
+        seed_entry = ttk.Entry(bar, textvariable=self.seed, width=12)
+        seed_entry.pack(side="left", padx=(6, 12))
+        Tooltip(seed_entry, self.app.t("dlg:tip_seed", "Reuse the main window's seed for an identical "
+                                                     "sample, or leave it empty for a fresh one."))
         ttk.Label(bar, text=self.app.t("dlg:seed_hint", "(empty = a fresh seed)"),
                   style="Muted.TLabel").pack(side="left")
 
