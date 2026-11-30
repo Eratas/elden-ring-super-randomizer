@@ -56,11 +56,10 @@ from ui.widgets import (  # noqa: E402
 HERE = Path(__file__).resolve().parent.parent
 CONFIG = ((Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else HERE) / "settings.json")
 RECENT_MAX = 8
-MIN_SIZE = (860, 540)
+MIN_SIZE = (1180, 540)
 CMD_MAX = 170               # command preview length before the ellipsis
 OUTPUTS_MAX = 24            # remembered input->output pairs
 STATUS_CHARS = 34           # fixed-width status line; long messages keep their full text in the hover tip
-STATUS_PX = 200             # reserve the same space at any font size so the buttons beside it never shift
 DEFAULT_OPEN = {"files": True, "loot": True, "prices": False, "weapons": False,
                 "weapon_effects": False, "gems": False, "gear": False, "drops": False,
                 "goods": False, "spells": False, "world": False, "advanced": False}
@@ -211,7 +210,7 @@ class App:
             except tk.TclError:
                 pass
         sw, sh = self.root.winfo_screenwidth(), self.root.winfo_screenheight()
-        w, h = min(1180, int(sw * 0.8)), min(860, int(sh * 0.84))
+        w, h = min(1400, int(sw * 0.92)), min(860, int(sh * 0.84))
         self.root.geometry(f"{w}x{h}+{max(0, (sw - w) // 2)}+{max(0, (sh - h) // 2 - 24)}")
 
     def _make_vars(self) -> None:
@@ -400,28 +399,30 @@ class App:
         self.cmd.bind("<Button-1>", self._copy_command)
         Tooltip(self.cmd, self.t("ui:tip_command", "The command line this window will run. Click it to copy."))
 
-        # A grid, not a row of pack()-ed labels: pack shares one straight of space, so a long status
-        # message used to push every right-hand button off the edge of the window.  Column 0 has a
-        # fixed width, column 2 takes the slack and column 3 is pinned to the right edge - the run
-        # buttons never move, whatever the status line says.
+        # Two rows: the status line on its own row above the buttons, so a long message can never push
+        # the buttons off the edge; the buttons get the full width on the row below.  Tools sit left,
+        # the run buttons are pinned right, and the middle stretches - the run buttons never move.
         actions = ttk.Frame(foot, style="Bar.TFrame")
         actions.pack(fill="x", side="top")
-        actions.columnconfigure(0, weight=0, minsize=STATUS_PX)
-        actions.columnconfigure(1, weight=0)
-        actions.columnconfigure(2, weight=1)
-        actions.columnconfigure(3, weight=0)
+        actions.columnconfigure(0, weight=1)
+        statusbar = ttk.Frame(actions, style="Bar.TFrame")
+        statusbar.grid(row=0, column=0, sticky="ew", padx=(PAD, PAD), pady=(5, 0))
+        statusbar.columnconfigure(0, weight=1)
         self.status = tk.StringVar(value=self.t("ui:ready", "ready"))
-        self.status_label = ttk.Label(actions, textvariable=self.status, style="Muted.TLabel",
+        self.status_label = ttk.Label(statusbar, textvariable=self.status, style="Muted.TLabel",
                                       anchor="w", width=STATUS_CHARS)
-        self.status_label.grid(row=0, column=0, sticky="w", padx=(PAD, 8), pady=5)
+        self.status_label.grid(row=0, column=0, sticky="w")
         self._status_tip = Tooltip(self.status_label, self.t("ui:ready", "ready"))
         self.clock = tk.StringVar(value="")
-        ttk.Label(actions, textvariable=self.clock, style="Muted.TLabel").grid(
-            row=0, column=1, sticky="w", padx=(0, 8), pady=5)
-        tools = ttk.Frame(actions, style="Bar.TFrame")
-        tools.grid(row=0, column=2, sticky="w")
-        runbar = ttk.Frame(actions, style="Bar.TFrame")
-        runbar.grid(row=0, column=3, sticky="e", padx=(6, PAD), pady=5)
+        ttk.Label(statusbar, textvariable=self.clock, style="Muted.TLabel").grid(
+            row=0, column=1, sticky="e", padx=(8, 0))
+        buttonbar = ttk.Frame(actions, style="Bar.TFrame")
+        buttonbar.grid(row=1, column=0, sticky="ew", padx=(PAD, PAD), pady=5)
+        buttonbar.columnconfigure(0, weight=1)
+        tools = ttk.Frame(buttonbar, style="Bar.TFrame")
+        tools.grid(row=0, column=0, sticky="w")
+        runbar = ttk.Frame(buttonbar, style="Bar.TFrame")
+        runbar.grid(row=0, column=1, sticky="e", padx=(6, 0))
         self.open_btn = ttk.Button(tools, text=self.t("ui:open_output", "Open output folder"),
                                    style="TButton", command=self._open_output)
         self.open_btn.pack(side="left", padx=(0, 8))
@@ -467,8 +468,8 @@ class App:
                                                    "enforced, so a stale manifest can still tick - delete it "
                                                    "when you change regulation.bin."))
 
-        # Right-hand buttons are packed right-to-left so Randomize stays the rightmost control.  Because
-        # they live in their own grid column, a long status message cannot displace them any more.
+        # Right-hand buttons are packed right-to-left so Randomize stays the rightmost control.  They sit
+        # on their own row below the status line, so a long status message can never displace them.
         self.run_btn = ttk.Button(runbar, text=self.t("ui:randomize", "Randomize"), style="Run.TButton",
                                   command=lambda: self._run("run"))
         self.run_btn.pack(side="right")
