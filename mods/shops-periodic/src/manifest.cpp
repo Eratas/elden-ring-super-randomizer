@@ -21,7 +21,13 @@ bool parse_u32(std::string_view tok, std::uint32_t& out) {
             return false;
         }
     }
-    out = static_cast<std::uint32_t>(std::strtoul(std::string(tok).c_str(), nullptr, 10));
+    errno = 0;
+    char* end = nullptr;
+    const unsigned long value = std::strtoul(std::string(tok).c_str(), &end, 10);
+    if (errno == ERANGE || end == nullptr || *end != '\0' || value > 0xFFFFFFFFUL) {
+        return false;
+    }
+    out = static_cast<std::uint32_t>(value);
     return true;
 }
 

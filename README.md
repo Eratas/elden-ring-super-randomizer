@@ -24,11 +24,6 @@ can stack this on top of them.
 > default** (`--enemy-drop-mode add|replace`), boss multipliers start off, and the English tooltips
 > were rewritten against the code. Full notes in the [Changelog](#changelog).
 
-> **Previously in v1.0.14** — **nits on the shops DLL.** The manifest is now written as content (not a
-> report), bound to the regulation **actually written**, so `--no-reports` still ships it and a stale
-> pair cannot match. The ini parser handles `enabled = 0 ; comment`, the bind test checks the FNV hash,
-> and dead constants went away. Full notes in the [Changelog](#changelog).
-
 **Nothing is switched on when it starts.** You tick what you want, every control explains itself on
 hover, options that cannot be used are greyed out, and the window remembers its size, its paths and
 every setting. Current version: **1.0.16**, last updated **2026-11-30**.

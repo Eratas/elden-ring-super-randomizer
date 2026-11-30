@@ -74,7 +74,10 @@ def _load() -> ctypes.CDLL:
         if why:
             raise RuntimeError(why)
         if WINDOWS:
-            lib = ctypes.WinDLL(str(find_dll()))     # same three exports as the linoodle wrapper
+            dll = Path(find_dll())
+            if dll.read_bytes()[:2] != b"MZ":       # a real PE starts with MZ; catch a swapped or corrupt file early
+                raise RuntimeError(f"{dll} is not a valid Windows DLL (missing MZ header)")
+            lib = ctypes.WinDLL(str(dll))     # same three exports as the linoodle wrapper
         else:
             os.environ["LINOODLE_DLL"] = str(find_dll())
             lib = ctypes.CDLL(str(LIB))

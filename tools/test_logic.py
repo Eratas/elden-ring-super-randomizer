@@ -1946,6 +1946,12 @@ def test_presets() -> None:
     import presets
 
     check(len(presets.PRESETS) >= 10, "there are fewer presets than the window advertises")
+    check(presets.coerce_bool("False") is False, "coerce_bool('False') must be False")
+    check(presets.coerce_bool("True") is True, "coerce_bool('True') must be True")
+    check(presets.coerce_bool("  YES ") is True and presets.coerce_bool("0") is False,
+          "coerce_bool must trim and read 1/true/yes/on")
+    check(presets.coerce_bool(False) is False and presets.coerce_bool(True) is True,
+          "coerce_bool must pass real bools through")
     keys = {p["key"] for p in presets.PRESETS}
     check(len(keys) == len(presets.PRESETS), "two presets share a key")
     for preset in presets.PRESETS:

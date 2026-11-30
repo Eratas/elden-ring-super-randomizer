@@ -547,6 +547,26 @@ def _source_translation_keys() -> dict[str, str]:
     return keys
 
 
+def _section_tips() -> dict[str, str]:
+    """The SECTION_TIPS literal from ui/app.py, read without importing tkinter.
+
+    Section tooltips are built with an f-string key (``ui:sec_tip:{key}``), so the AST pass in
+    _source_translation_keys skips them; this reads the literal dict directly so --en can list them.
+    """
+    try:
+        tree = ast.parse((HERE / "ui" / "app.py").read_text(encoding="utf-8"))
+    except (OSError, SyntaxError):
+        return {}
+    for node in tree.body:
+        if (isinstance(node, ast.Assign)
+                and any(getattr(target, "id", None) == "SECTION_TIPS" for target in node.targets)):
+            try:
+                return ast.literal_eval(node.value)
+            except (ValueError, SyntaxError):
+                return {}
+    return {}
+
+
 def english_source_report(min_tip: int) -> int:
     """Print the English source a translator fills, and flag any unhealthy English tip.
 
@@ -586,6 +606,11 @@ def english_source_report(min_tip: int) -> int:
     for key in sorted(src):
         text = src[key].replace("\n", " ")
         print(f"{key}\t{text[:70]}")
+    tips = _section_tips()
+    if tips:
+        print("\n=== section tooltips (ui:sec_tip:) ===")
+        for key in sorted(tips):
+            print(f"ui:sec_tip:{key}\t{tips[key][:70]}")
     print("\n=== phase names ===")
     for phase in phases.PHASES:
         print(f"phase:{phase}\t{phase}")

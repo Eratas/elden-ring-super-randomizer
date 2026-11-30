@@ -1,0 +1,14 @@
+# Stable line endings across clones.  cmd.exe needs CRLF; everything else is LF.  Without this the
+# repo leans on core.autocrlf, so a clone on a non-Windows host would get LF .bat files that cmd.exe
+# cannot run.
+*.bat  text eol=crlf
+*.cmd  text eol=crlf
+*.ps1  text eol=crlf
+*.py   text eol=lf
+*.md   text eol=lf
+*.txt  text eol=lf
+*.json text eol=lf
+*.cpp  text eol=lf
+*.h    text eol=lf
+*.rs   text eol=lf
+*.ini  text eol=lf

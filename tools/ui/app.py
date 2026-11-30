@@ -122,11 +122,13 @@ def load_config() -> dict:
     return got
 
 
-def save_config(cfg: dict) -> None:
+def save_config(cfg: dict) -> bool:
+    """Write the window state; returns False when the disk refuses it so the caller can say so."""
     try:
         Path(CONFIG).write_text(json.dumps(cfg, indent=1, ensure_ascii=False), encoding="utf-8")
+        return True
     except OSError:
-        pass
+        return False
 
 
 def migrate_saved(values: dict) -> dict:
@@ -859,11 +861,9 @@ class App:
                 if var is None:
                     continue
                 if isinstance(var, tk.BooleanVar):
-                    # Preset bundles store switches as text ("True"/"False"), and bool("False") is
-                    # True - coerce the string explicitly so an off switch stays off when a preset
-                    # is applied.  A real bool (a bundle built in code) is taken as-is.
-                    var.set(value if isinstance(value, bool)
-                            else str(value).strip().lower() in {"1", "true", "yes", "on"})
+                    # Preset bundles store switches as text ("True"/"False"); coerce explicitly so an
+                    # off switch stays off (bool("False") is True).  A real bool is taken as-is.
+                    var.set(presets.coerce_bool(value))
                 else:
                     var.set(preset_text(key, value))
             # Saved presets from before the boss switch existed wrote the ranges directly.  Carry
@@ -1193,7 +1193,8 @@ class App:
                 for key in list(self.outputs)[:-OUTPUTS_MAX]:
                     self.outputs.pop(key, None)
             self.cfg["outputs"] = self.outputs
-        save_config(self.cfg)
+        if not save_config(self.cfg):
+            self._log("# could not save settings; they will not persist\n")
 
     def _restore_sections(self) -> None:
         want = self.cfg.get("sections")
@@ -1713,11 +1714,11 @@ class App:
 
         ttk.Button(btns, text=self.t("ui:about_copy", "Copy"),
                    command=_copy).pack(side="left")
-        ttk.Button(btns, text=self.t("ui:close", "Close"),
-                   command=win.destroy).pack(side="right")
+        close_btn = ttk.Button(btns, text=self.t("ui:close", "Close"), command=win.destroy)
+        close_btn.pack(side="right")
         win.bind("<Escape>", lambda _event: win.destroy())
         win.grab_set()
-        win.focus_set()
+        close_btn.focus_set()
 
     def _close(self) -> None:
         self._save(now=True)

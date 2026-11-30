@@ -115,6 +115,26 @@ def backup_root() -> Path:
     return program_dir() / BACKUP_DIR_NAME
 
 
+def _fsync_dir(path: Path) -> None:
+    """Best-effort directory fsync so a just-renamed backup survives power loss.
+
+    POSIX only: Windows cannot open a directory for fsync, so this is a no-op there (the file copies
+    are already fsync-aware via atomicio, and the rename itself is atomic).
+    """
+    if not hasattr(os, "O_DIRECTORY"):
+        return
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY)
+    except OSError:
+        return
+    try:
+        os.fsync(fd)
+    except OSError:
+        pass
+    finally:
+        os.close(fd)
+
+
 def make_backup(files: list[Path]) -> Path | None:
     """Copy ``files`` into a timestamped backup folder and write a manifest.
 
@@ -146,6 +166,7 @@ def make_backup(files: list[Path]) -> Path | None:
         # The manifest is written last: until it exists, list_backups() ignores the staging folder.
         (staging / MANIFEST).write_text(json.dumps(manifest, indent=1), encoding="utf-8")
         os.replace(staging, dest)
+        _fsync_dir(backup_root())     # make the rename durable against power loss (POSIX; no-op on Windows)
     except OSError:
         shutil.rmtree(staging, ignore_errors=True)
         raise

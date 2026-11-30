@@ -8,8 +8,6 @@ Written for game version [b]1.17.1[/b] (Shadow of the Erdtree included) and the 
 
 [quote][b]Previously in v1.0.15[/b] — [b]polish and honest descriptions.[/b] The bottom bar no longer shifts when the status text changes, armour stat variants sit with the armour options and work when [i]Different stats on every pickup[/i] is on, partial somber blocks are completed with both Ash gates opened, and requirement spread keeps daggers cheap while colossals stay demanding. Enemy drops are [b]additive by default[/b] (--enemy-drop-mode add|replace), boss multipliers start off, and the English tooltips were rewritten against the code. Full notes in the [url=#changelog]Changelog[/url].[/quote]
 
-[quote][b]Previously in v1.0.14[/b] — [b]nits on the shops DLL.[/b] The manifest is now written as content (not a report), bound to the regulation [b]actually written[/b], so --no-reports still ships it and a stale pair cannot match. The ini parser handles enabled = 0 ; comment, the bind test checks the FNV hash, and dead constants went away. Full notes in the [url=#changelog]Changelog[/url].[/quote]
-
 [b]Nothing is switched on when it starts.[/b] You tick what you want, every control explains itself on hover, options that cannot be used are greyed out, and the window remembers its size, its paths and every setting. Current version: [b]1.0.16[/b], last updated [b]2026-11-30[/b].
 
 [code]

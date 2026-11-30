@@ -14,6 +14,18 @@ spelled out in all 17 presets.
 """
 from __future__ import annotations
 
+
+def coerce_bool(value: object) -> bool:
+    """Read a preset switch: real bools pass through; text is read as on/off.
+
+    Preset bundles store switches as text ("True"/"False"), and ``bool("False")`` is True, so a
+    string must be matched explicitly - otherwise an off switch turns on when a preset is applied.
+    """
+    if isinstance(value, bool):
+        return value
+    return str(value).strip().lower() in {"1", "true", "yes", "on"}
+
+
 PRESETS: tuple[dict, ...] = (
     {
         "key": "borderlands",
