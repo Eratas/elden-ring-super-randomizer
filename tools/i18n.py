@@ -41,9 +41,10 @@ def pack(code: str) -> dict:
     if code not in _cache:
         try:
             _cache[code] = importlib.import_module(f"lang_{code}").T
-        except Exception:
-            # Do not cache a failed import: a transient error (or a pack fixed on disk)
-            # should recover on the next call instead of showing English for the whole session.
+        except (ImportError, SyntaxError, AttributeError):
+            # A missing, unreadable or T-less pack falls back to English.  Do not cache the failure:
+            # a pack fixed on disk should recover on the next call.  Anything else is a genuine bug
+            # in the pack and is allowed to surface rather than being silently swallowed.
             return {}
     return _cache[code]
 
