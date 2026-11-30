@@ -382,7 +382,7 @@ class Param:
             # the param-type string is variable-length and null-terminated, so pt_off may sit within
             # 64 bytes of the end; only reject an offset that points outside the buffer entirely
             raise ValueError("PARAM: the param-type string is outside the buffer")
-        self.param_type = bytes(buf[pt_off:pt_off + 64]).split(b"\0")[0].decode()
+        self.param_type = bytes(buf[pt_off:pt_off + 64]).split(b"\0")[0].decode(errors="replace")
         if self.param_type != paramdef.param_type:
             raise ValueError(f"param type {self.param_type} != paramdef {paramdef.param_type}")
         descs = [struct.unpack_from("<iiqq", buf, 0x40 + i * 0x18) for i in range(row_count)]
@@ -597,5 +597,8 @@ def load_names(path: str | Path) -> dict[int, str]:
         if not line:
             continue
         rid, _, nm = line.partition(" ")
-        names[int(rid)] = nm.strip()
+        try:
+            names[int(rid)] = nm.strip()
+        except ValueError:
+            continue                                   # a malformed id line is skipped, not fatal
     return names

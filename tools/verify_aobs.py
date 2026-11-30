@@ -58,7 +58,9 @@ def parse(pattern: str) -> tuple[bytes, bytes]:
 
 def scan(data: bytes, pattern: str, limit: int = 20) -> list[int]:
     needle, mask = parse(pattern)
-    anchor = next(i for i, m in enumerate(mask) if m)
+    anchor = next((i for i, m in enumerate(mask) if m), None)
+    if anchor is None:
+        raise ValueError("pattern has no literal byte to anchor on (all wildcards)")
     first = needle[anchor:anchor + 1]
     hits: list[int] = []
     start = 0

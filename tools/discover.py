@@ -73,14 +73,22 @@ def candidates() -> list[Path]:
         base = Path(root)
         if not base.is_dir():
             continue
-        for child in sorted(base.iterdir()):
+        try:
+            children = sorted(base.iterdir())
+        except OSError:
+            continue                               # an unreadable root (permissions) is skipped, not fatal
+        for child in children:
             if not child.is_dir():
                 continue
             for rel in GAME_FILES + MOD_FILES:
                 add(child / rel)
             mods = child / "mods"
             if mods.is_dir():
-                for sub in sorted(mods.iterdir()):
+                try:
+                    subs = sorted(mods.iterdir())
+                except OSError:
+                    continue
+                for sub in subs:
                     if sub.is_dir():
                         add(sub / "regulation.bin")
     return found

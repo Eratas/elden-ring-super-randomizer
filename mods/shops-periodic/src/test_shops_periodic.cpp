@@ -119,6 +119,22 @@ int main(int argc, char** argv) {
           "parse_bind accepted a 17-digit (overflowing) hash");
     check(!parse_bind("bind 2111760 fe3e25833098e16", parsed_bind, bind_error),
           "parse_bind accepted a truncated hash");
+    // A garbled shop block index past the ceiling must be rejected, not resize() into a bad_alloc.
+    {
+        const char* tmp = std::getenv("TEMP");
+        std::string big = tmp ? std::string(tmp) + "/shops_periodic_bigidx.txt" : "shops_periodic_bigidx.txt";
+        {
+            std::ofstream f(big);
+            f << "bind 1 fe3e25833098e16b\n"
+                 "pool 1 111\n"
+                 "shop 4294967295 1000 1\n";
+        }
+        Manifest huge;
+        std::string huge_err;
+        check(!load_manifest(big.c_str(), huge, huge_err),
+              "load_manifest accepted an out-of-range shop block index");
+        std::remove(big.c_str());
+    }
     check(m.valid(), "manifest invalid after load");
     check(!m.pools.empty(), "no pools parsed");
     check(m.shop_count() > 0, "no shop blocks parsed");

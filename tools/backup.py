@@ -130,7 +130,9 @@ def make_backup(files: list[Path]) -> Path | None:
     while dest.exists():
         suffix += 1
         dest = backup_root() / f"{stamp}-{suffix}"
-    staging = backup_root() / f".staging-{dest.name}"
+    # A unique suffix (pid) keeps two backups started in the same second from sharing one staging
+    # directory, where one run's cleanup could delete the other's in-progress copy.
+    staging = backup_root() / f".staging-{dest.name}-{os.getpid()}"
     if staging.exists():
         shutil.rmtree(staging, ignore_errors=True)
     staging.mkdir(parents=True, exist_ok=True)

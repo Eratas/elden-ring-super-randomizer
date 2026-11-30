@@ -196,6 +196,14 @@ bool load_manifest(const char* path, Manifest& out, std::string& error) {
                 return false;
             }
             if (idx >= out.shops.size()) {
+                // A garbled manifest could name an enormous block index and make resize() throw
+                // std::bad_alloc, aborting DLL init.  The game has far fewer shop blocks than this;
+                // reject anything past a sane ceiling so a bad manifest fails closed, not fatally.
+                constexpr std::size_t kMaxShopBlocks = 4096;
+                if (idx >= kMaxShopBlocks) {
+                    error = "shop block index is out of range";
+                    return false;
+                }
                 out.shops.resize(idx + 1);
             }
             out.shops[idx] = std::move(slots);

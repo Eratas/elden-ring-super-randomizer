@@ -19,4 +19,11 @@ python -c "import sys; sys.exit(0 if (3,10) <= sys.version_info[:2] < (3,15) els
   echo python
   exit /b 0
 )
+rem No `py` launcher and `python` out of range: try a versioned `python3.X` on PATH (mirrors randomize.sh).
+for %%V in (3.14 3.13 3.12 3.11 3.10) do (
+  python%%V -c "import sys" >nul 2>&1 && (
+    echo python%%V
+    exit /b 0
+  )
+)
 exit /b 1
