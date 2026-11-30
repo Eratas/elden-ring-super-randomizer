@@ -10,7 +10,14 @@ Written for game version **1.17.1** (Shadow of the Erdtree included) and the
 [Elden Ring Reforged](https://www.nexusmods.com/eldenring/mods/11542) output all work as input, so you
 can stack this on top of them.
 
-> **What's new in v1.0.15** — **polish and honest descriptions.** The bottom bar no longer shifts when
+> **What's new in v1.0.16** — **fully translated and hardened.** Every window and dialog string, the
+> Loot simulator included, is now translated in all 13 languages, and `check_packs.py --en` prints the
+> English source and verifies it is healthy before a translator starts. The longest tooltips were
+> tightened without dropping a fact, and the remaining edge cases now fail soft: a malformed name line,
+> an unreadable folder, an all-wildcard AOB pattern and a garbled shop block index no longer crash the
+> tool. Full notes in the [Changelog](#changelog).
+
+> **Previously in v1.0.15** — **polish and honest descriptions.** The bottom bar no longer shifts when
 > the status text changes, armour stat variants sit with the armour options and work when *Different
 > stats on every pickup* is on, partial somber blocks are completed with both Ash gates opened, and
 > requirement spread keeps daggers cheap while colossals stay demanding. Enemy drops are **additive by
@@ -24,7 +31,7 @@ can stack this on top of them.
 
 **Nothing is switched on when it starts.** You tick what you want, every control explains itself on
 hover, options that cannot be used are greyed out, and the window remembers its size, its paths and
-every setting. Current version: **1.0.15**, last updated **2026-11-29**.
+every setting. Current version: **1.0.16**, last updated **2026-11-30**.
 
 ```
 Files and output
@@ -727,6 +734,14 @@ game's own `oo2core_6_win64.dll` that the user already has.
   redistribute the game's files or DLL.
 
 ## Changelog
+
+**1.0.16** — 2026-11-30 — **fully translated and hardened.** All window and dialog strings, the Loot
+simulator included, are translated in the 13 packs, and `check_packs.py --en` reports the English source
+and verifies it is healthy before translating. The longest option tips and the window tooltips were
+tightened without dropping facts. Robustness: `load_names` skips a malformed id line, `discover` skips an
+unreadable root, `verify_aobs` raises a clear error on an all-wildcard pattern, `backup` pid-suffixes its
+staging dir, `findpython.bat` falls back to `python3.X`, and the shops-periodic manifest caps the shop
+block index and fails closed.
 
 **1.0.15** — 2026-11-29 — **polish, additive drops and honest tooltips.** The window's bottom row is a
 fixed four-column grid, so a long status message can no longer push the run buttons off the edge; long
