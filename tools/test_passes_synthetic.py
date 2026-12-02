@@ -396,10 +396,12 @@ def run() -> None:
     labels = rarity_labels.RarityLabels(fresh)
     for table_name, prefix in (("EquipParamWeapon", "WeaponName"), ("EquipParamProtector", "ProtectorName")):
         table = fresh.param(table_name, erreg.load_paramdef(Path("tools/paramdef") / f"{table_name}.xml"))
-        expected = {r.id for r in table.rows if table.get(r, "rarity") in rarity_labels.LABELS}
-        check(expected == set(labels.rarity[prefix]),
-              f"rarity labels: {prefix} has {len(labels.rarity[prefix])} ids, expected {len(expected)}")
-    check(any(labels.rarity["WeaponName"]) and any(labels.rarity["ProtectorName"]),
+        expected = {r.id for r in table.rows if table.get(r, "rarity") is not None}
+        check(expected == set(labels.tier[prefix]),
+              f"rarity labels: {prefix} has {len(labels.tier[prefix])} ids, expected {len(expected)}")
+        check(all(0 <= t < len(rarity_labels.TIERS) for t in labels.tier[prefix].values()),
+              f"rarity labels: {prefix} produced a tier outside 0..{len(rarity_labels.TIERS) - 1}")
+    check(any(labels.tier["WeaponName"]) and any(labels.tier["ProtectorName"]),
           "rarity labels: an empty per-table map")
 
     # --- moveset modes: each produces a report and changes the tables ---

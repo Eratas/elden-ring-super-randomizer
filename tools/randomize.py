@@ -141,6 +141,28 @@ def copy_content_to_input(out: Path, input_file: Path, names: tuple[str, ...]) -
     return copied
 
 
+def copy_content_to(target_dir: Path, source_dir: Path, names: tuple[str, ...]) -> list[str]:
+    """Copy generated runtime content (manifests) into one folder, e.g. the Mod Engine dll/offline dir.
+
+    The DLLs read loot_variants.txt / shops_periodic.txt from beside themselves, so a run that knows
+    where the DLL lives can drop the manifests straight next to it.  A missing or unwritable file is
+    logged and skipped instead of aborting an otherwise complete run.
+    """
+    copied: list[str] = []
+    for name in names:
+        source = source_dir / name
+        if not source.is_file():
+            continue
+        try:
+            target_dir.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(source, target_dir / name)
+        except OSError as error:
+            print(f"# content: could not copy {name} next to the DLL in {target_dir}: {error}")
+            continue
+        copied.append(name)
+    return copied
+
+
 def manifest_copy_hint(out: Path, input_file: Path, names: tuple[str, ...]) -> list[str]:
     """Tell the owner how to deliver manifests when automatic copy is not in play.
 
@@ -783,7 +805,7 @@ def main(argv: list[str] | None = None, progress=None, quiet: bool = False) -> i
                     print(line)
                     wlines.append(line)
             if v["rarity_labels"]:
-                labels = rarity_labels.RarityLabels(reg)
+                labels = rarity_labels.RarityLabels(reg, colour_whole_name=bool(v["rarity_color_names"]))
                 for src, texts, _anchor in text_patches:
                     touched, total = labels.apply_to(src, texts)
                     line = (f"# rarity labels: {src}: {touched} names tagged from {total} rarity rows "
@@ -974,6 +996,15 @@ def main(argv: list[str] | None = None, progress=None, quiet: bool = False) -> i
     else:
         for line in manifest_copy_hint(out, Path(v["input"]), content_names):
             print(line)
+    # If the owner told us where the Mod Engine dll/offline folder is, drop the manifests straight next
+    # to the installed DLL too: the DLL reads them from beside itself, so this makes the run work
+    # without a manual copy even when Backup and replace is off.
+    mod_loader = getattr(args, "mod_loader", None)
+    if mod_loader and content_names and not v["dry_run"]:
+        copied_to_loader = copy_content_to(Path(mod_loader), out.parent, content_names)
+        if copied_to_loader:
+            print("# runtime content next to the installed DLL in " + str(mod_loader) + ": "
+                  + ", ".join(copied_to_loader) + "; restart the game so the DLL reads it")
     say(phases.DONE)
     return 0
 

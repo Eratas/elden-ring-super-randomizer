@@ -172,7 +172,9 @@ Ashes, a single moveset, a regulation with no timed buffs) failing soft.
 `regulation.bin` is one table shared by the whole game, so a static rewrite cannot give two copies of
 the same sword different stats. The optional DLL is the only path to **per-pickup** variety. The static
 tool writes `loot_variants.txt` into the output folder and, with Backup and replace, copies it beside
-the replaced regulation.bin; the DLL reads it there and rerolls the give id at the moment the game
+the replaced regulation.bin; with `--mod-loader FOLDER` (the GUI passes the remembered/auto-detected
+Mod Engine `dll/offline` folder) it also drops the manifest next to the DLL. The DLL reads it there and
+rerolls the give id at the moment the game
 grants the item. Without the DLL the regulation is still a complete random run — the
 manifest is simply unused.
 
@@ -324,7 +326,8 @@ Practical consequences:
 
 - With their corresponding options on (`--loot-variants` / `--random-shop-stock`), both manifests are
   written beside the **output** regulation and bound to its bytes.
-  Backup and replace copies them beside the game's regulation; otherwise the run prints a warning and
+  Backup and replace copies them beside the game's regulation, and `--mod-loader` copies them next to
+  the installed DLL; otherwise the run prints a warning and
   the old copies stay in place. A stale `loot_variants.txt` is refused; a stale `shops_periodic.txt`
   is not, so regenerate both after each randomization.
 - A shop slot rerolled by the shops DLL is just an item grant; if the loot DLL is loaded too, that

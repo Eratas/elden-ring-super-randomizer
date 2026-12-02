@@ -246,6 +246,8 @@ OPTIONS: tuple[Opt, ...] = (
        default="", items=("negation", "resistance", "poise", "weight"),
        label="Which armour stats vary", needs=("loot_variants",)),
     _o("rarity_labels", "--rarity-labels", group="loot", label="Rarity labels in item names"),
+    _o("rarity_color_names", "--rarity-color-names", group="loot", needs=("rarity_labels",),
+       label="Color the whole item name"),
 
     # --- enemies: health and runes ---------------------------------------------------------
     _o("random_enemy_hp", "--random-enemy-hp", group="drops", label="Shuffle enemy HP"),
@@ -384,6 +386,13 @@ def build_argparse(prog: str | None = None, description: str = "", epilog: str =
     # reaches values_from_args() and never appears in the window (which is generated from OPTIONS).
     ap.add_argument("--install-runtime", action="store_true",
                     help="Copy the built loot-variants DLL into the Mod Engine dll/offline folder and exit.")
+    # Where the optional runtime DLLs live (Mod Engine dll\offline).  Not a randomizer option: it only
+    # tells the run where to drop loot_variants.txt / shops_periodic.txt so the installed DLL finds
+    # them, so it never appears in the window's option table.
+    ap.add_argument("--mod-loader", default=None, metavar="FOLDER",
+                    help="Mod Engine dll/offline folder to copy loot_variants.txt / shops_periodic.txt next "
+                         "to the installed DLL (default: only the output folder and, with Backup and "
+                         "replace, beside regulation.bin).")
     return ap
 
 
@@ -722,6 +731,7 @@ def argv_from_values(values: dict) -> list[str]:
                       ("random_dropped_shop_weapons", "--random-dropped-shop-weapons"),
                       ("loot_variants", "--loot-variants"),
                       ("rarity_labels", "--rarity-labels"),
+                      ("rarity_color_names", "--rarity-color-names"),
                       ("random_enemy_drops", "--random-enemy-drops"),
                       ("unique_drops", "--unique-drops"),
                       ("material_drops", "--material-drops"),

@@ -1884,19 +1884,36 @@ def test_rarity_label_tables() -> None:
     try:
         rarity_labels.read_names = lambda _p: {"WeaponName": {1000000: "Dagger"}, "ProtectorName": {}}
         labels = rarity_labels.RarityLabels.__new__(rarity_labels.RarityLabels)
-        labels.rarity = {"WeaponName": {1000000: "RARE"}, "ProtectorName": {1000000: "COMMON"}}
+        labels.colour_whole_name = False
+        # tier 2 = Rare (blue), tier 0 = Common (white)
+        labels.tier = {"WeaponName": {1000000: 2}, "ProtectorName": {1000000: 0}}
         texts: dict = {}
         touched, total = labels.apply_to(Path("fake.msgbnd.dcx"), texts)
         check(touched == 1 and total == 2, f"rarity labels: touched {touched} of {total} ids")
-        check(texts.get("WeaponName", {}).get(1000000) == "Dagger [RARE]",
-              "rarity labels: the weapon got the protector's tag")
+        check(texts.get("WeaponName", {}).get(1000000)
+              == 'Dagger <font color="#3B82F6">(Rare)</font>',
+              "rarity labels: the weapon got the protector's tag or the wrong colour")
         check("ProtectorName" not in texts, "rarity labels: an FMG absent from the archive was injected")
         # An old tag must be replaced, not stacked, when the row's rarity changes.
         rarity_labels.read_names = lambda _p: {"WeaponName": {1000000: "Dagger [COMMON]"}, "ProtectorName": {}}
-        labels.rarity["WeaponName"][1000000] = "RARE"
+        labels.tier["WeaponName"][1000000] = 2
         texts = {}
         labels.apply_to(Path("fake.msgbnd.dcx"), texts)
-        check(texts["WeaponName"][1000000] == "Dagger [RARE]", "rarity labels: tags stacked")
+        check(texts["WeaponName"][1000000] == 'Dagger <font color="#3B82F6">(Rare)</font>',
+              "rarity labels: tags stacked")
+        # The whole-name option wraps the name and the tag in one colour.
+        labels.colour_whole_name = True
+        rarity_labels.read_names = lambda _p: {"WeaponName": {1000000: "Dagger"}, "ProtectorName": {}}
+        texts = {}
+        labels.apply_to(Path("fake.msgbnd.dcx"), texts)
+        check(texts["WeaponName"][1000000] == '<font color="#3B82F6">Dagger (Rare)</font>',
+              "rarity labels: whole-name colour not applied")
+        # Tier derivation: a +25 standard weapon is promoted, a +0 unique weapon is Unique.
+        check(rarity_labels.weapon_tier(0, 25) == 1, "weapon_tier: Common +25 should be Masterwork")
+        check(rarity_labels.weapon_tier(1, 25) == 3, "weapon_tier: Rare +25 should be Epic")
+        check(rarity_labels.weapon_tier(2, 10) == 4, "weapon_tier: Legendary +10 stays Legendary")
+        check(rarity_labels.weapon_tier(3, 0) == 6, "weapon_tier: a +0 unique weapon is Unique")
+        check(rarity_labels.armor_tier(1) == 2, "armor_tier: rarity 1 should be Rare")
     finally:
         rarity_labels.read_names = saved
 

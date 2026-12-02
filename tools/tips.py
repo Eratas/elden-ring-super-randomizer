@@ -236,6 +236,10 @@ TIPS: dict[str, str] = {
         "Example: a smithy's first weapon slot sells a Lordsworn's Greatsword at the price of the "
         "dagger it replaced. Risk: the stock is fixed for the run, because a rewritten regulation.bin "
         "cannot refresh itself on a timer."
+        "\n\n"
+        "For stock that rerolls while you play, install the optional shops-periodic DLL (Install "
+        "shops DLL) and keep shops_periodic.txt beside the DLL or beside regulation.bin; Backup and "
+        "replace copies it for you. Without the DLL the static stock above is the whole effect."
     ),
     "shop_stock_kinds": (
         "Chooses which kinds of item merchants may sell.\n\n"
@@ -616,6 +620,10 @@ TIPS: dict[str, str] = {
         "Example: 3 rolls at 10% add nothing on 73% of kills, one item on 24% and three items "
         "occasionally, on top of whatever the enemy already dropped. Risk: a boss can drop something "
         "trivial, and a lot with no free id cannot take its extra dice (reported in drops.txt)."
+        "\n\n"
+        "This changes the drop table (what can drop and how often). It is not Different stats on "
+        "every pickup, which rerolls a weapon the game already hands you at runtime; the two compose "
+        "but neither needs the other."
     ),
     "enemy_drop_mode": (
         "Whether extra dice are appended to a vanilla drop table or the table is rewritten.\n\n"
@@ -701,6 +709,9 @@ TIPS: dict[str, str] = {
         "level is drawn from a curve against the weapon's own ceiling: 25 for a weapon with affinity "
         "rows, 10 for a somber weapon, 0 for a unique weapon that cannot be reinforced. Starting "
         "classes are left alone.\n\n"
+        "This writes the static level into the tables. It is separate from Different stats on every "
+        "pickup, whose runtime DLL rerolls the level again on each pickup from the same curve; use "
+        "this for a fixed roll per drop and that for a fresh roll every time.\n\n"
         "Example: a Longsword that drops at +5 and another copy at +0. Risk: every drop row rolls the "
         "level again, so a generous drop setting produces more high levels."
     ),
@@ -755,91 +766,114 @@ TIPS: dict[str, str] = {
         'player finds them. Requires Random upgrade levels on loot.'
     ),
     "random_weapon_drops": (
-        "Moves weapons to other enemies without changing the weapons.\n\n"
-        "Every weapon keeps its affinity, its upgrade level and its numbers, and only the place it "
-        "drops changes, so any enemy can drop any weapon. Enemy drop tables, map lots and weapon shops "
-        "take part, and one-time flag drops are never moved.\n\n"
+        "Moves weapons to other enemies without changing the weapons themselves.\n\n"
+        "This is a placement shuffle: every weapon keeps its affinity, upgrade level and numbers, and "
+        "only where it is found changes, so any enemy can drop any weapon. It touches enemy drop "
+        "tables, map lots (chests, boss rewards, gifts) and weapon shops, and one-time flag drops are "
+        "never moved. It is different from Randomize dropped weapons, which keeps each slot where it "
+        "is and changes which weapon the slot holds, and from Different stats on every pickup, which "
+        "rerolls the same weapon at runtime.\n\n"
         "Example: a Longsword +5 that was a chest reward becomes a drop from a rat. Risk: none for the "
         "weapon itself, but a powerful weapon can end up behind a trivial enemy."
     ),
     "random_dropped_weapons": (
         'Rerolls which weapon each loot slot contains, without moving the slot.'
         "\n\n"
-        'The pass rewrites the weapon id of every weapon slot in enemy drop lots and map lots '
-        '(chests, boss rewards, gifts) to a fresh draw from the same pool that Move weapons to random '
-        'enemies uses: the weapon rows the input hands out somewhere. Slots take distinct rows where '
-        'the world has them - two rows of one appearance are different instances with different '
-        'stats, so the same look can appear twice with different numbers; where no other row exists, '
-        'the repeat is forced. The lot, its other items and the weapon itself are unchanged.'
-        "\n\n"
+        'This changes WHAT a slot holds, not where the slot is: it rewrites the weapon id of every '
+        'weapon slot in enemy drop lots AND map lots (chests, boss rewards, gifts) to a fresh draw '
+        'from the pool of weapons the input hands out somewhere. So it affects both overland chests '
+        'and enemy drops, not one or the other. Slots take distinct rows where the world has them; '
+        'where no other row exists, the repeat is forced. The lot, its other items and the weapon '
+        'itself are unchanged. It is different from Move weapons to random enemies (which moves the '
+        'slot) and from Different stats on every pickup (which rerolls the same weapon each pickup).\n\n'
         'Example: an Omen Cleaver drop can become a different random weapon. Risk: it changes what '
-        'drops, not what weapons are; see Randomize weapon stats.'
+        'drops, not what the weapon rolls like; see Randomize weapon stats and Different stats on '
+        'every pickup. Use Reroll weapons in shop stock to extend it to merchants.'
     ),
     "random_dropped_shop_weapons": (
         "Rerolls the weapon slots of every weapon shop (ShopLineupParam).\n\n"
-        "The per-run reroll: the weapon each merchant slot sells is redrawn from the pool of weapons the "
-        "world has, so what you buy changes every run; where the world has different rows of one "
-        "appearance, sold weapons are distinct rows. Only weapon slots are touched; the shop's other "
-        "slots are unchanged.\n\n"
-        "Example: a weapon shop sells a different random weapon every run. Risk: none - the shop stock "
-        "is the run's random draw, like every other option. Requires Randomize dropped weapons."
+        "This is the shop half of Randomize dropped weapons: the weapon each merchant slot sells is "
+        "redrawn from the pool of weapons the world has, so what you buy changes every run; where the "
+        "world has different rows of one appearance, sold weapons are distinct rows. Only weapon "
+        "slots are touched; the shop's other slots are unchanged.\n\n"
+        "Example: a weapon shop sells a different random weapon every run. Risk: none - the shop "
+        "stock is the run's random draw, like every other option. Requires Randomize dropped weapons."
     ),
     "loot_variants": (
         'Rerolls a weapon on every pickup, so five copies of one sword are five different swords.'
         "\n\n"
-        'This writes a small manifest for the optional loot-variants DLL: which affinity rows '
-        "exist, each weapon's upgrade ceiling and which Ashes fit each row. The DLL draws a fresh "
-        'affinity, level and Ash each time the game hands you that weapon, in drops, chests, boss '
-        'rewards and shops; the model, icon and moveset stay recognisable. The manifest is bound to '
-        "the exact bytes of the regulation.bin it was written with, and the DLL's give-call patterns "
-        'were verified on game 1.16.1 while the table layout targets 1.17.1, so after a game update '
-        'you must re-run the AOB verifier and rebuild the DLL or it stays inert.'
-        "\n\n"
-        'Example: looting the same sword five times gives five different rolls. Risk: a manifest from '
-        'a different run, or a game version the DLL does not recognise, leaves the static roll in '
-        'place; without the DLL the regulation is still complete.'
+        'This is the per-pickup pass and it stands on its own: tick it and the randomizer writes '
+        'loot_variants.txt, and the optional loot-variants DLL does the rest. It does NOT need '
+        'Randomize enemy drops, Move weapons, Randomize dropped weapons or any weapon-stat switch - '
+        'those change which weapon a slot holds or what its row says, while this changes what the '
+        'same weapon rolls like each time the game hands it to you. Its own sub-options tune it: '
+        'Chance of a random Ash, Extra stat variants per armour piece and Which armour stats vary. It '
+        'writes a manifest bound to the exact regulation.bin it was made for; install the DLL with '
+        'Install DLL, and keep loot_variants.txt beside the DLL or beside regulation.bin (Backup and '
+        'replace does this for you).\n\n'
+        'Example: looting the same sword five times gives five different rolls. Risk: without the '
+        'DLL the regulation is still complete and the manifest is simply unused; after a game update '
+        'the DLL must be rebuilt or it stays inert. Because every reroll is a different item id, the '
+        'game can show its first-time pickup banner on each pickup - that is the game reacting to a '
+        'new id, not a broken roll.'
     ),
     "ash_chance": (
         "Sets how often a rerolled weapon pickup also mounts an Ash of War.\n\n"
-        "The runtime mod already draws a fresh affinity and upgrade level for every weapon. This "
-        "option adds a random Ash from the pool that fits that row and affinity: the same two mount "
-        "flags the smithing table checks, so the skill always animates. Zero turns Ash mounting off; "
-        "100 mounts one on every pickup.\n\n"
+        "This is a sub-option of Different stats on every pickup: it only matters when that option is "
+        "on and the loot-variants DLL is installed. The runtime already draws a fresh affinity and "
+        "upgrade level for every weapon; this adds a random Ash from the pool that fits that row and "
+        "affinity, using the same two mount flags the smithing table checks, so the skill always "
+        "animates. Zero turns Ash mounting off; 100 mounts one on every pickup.\n\n"
         "Example: 50 means about half of your sword pickups carry an Ash. Risk: the setting lives in "
-        "the manifest, so the ini can still override it on a per-machine basis."
+        "the manifest, so the ini can still override it per machine. Requires Different stats on "
+        "every pickup."
     ),
     "armor_variants": (
         "Gives each armour piece extra stat blocks with the same look, so picks differ by more than level.\n\n"
-        "Requires Different stats on every pickup (Loot and upgrade levels) and the loot-variants DLL. "
-        "Enter 1 to 8 here; blank or 0 adds no clones, which is the default. The pass clones "
-        "EquipParamProtector rows, changes only the selected stat columns, and copies every appearance "
-        "field: model, icons, slot and name. The runtime mod draws one id on each pickup, on top of the "
-        "ordinary +0 to +10 reroll.\n\n"
-        "Example: four variants of the same helm give four defence profiles under one model. Risk: each "
-        "clone costs about 416 bytes before compression; keep the count modest on large modpacks."
+        "This is a sub-option of Different stats on every pickup and needs the loot-variants DLL: "
+        "enter 1 to 8 here (blank or 0 adds no clones, the default). The pass clones "
+        "EquipParamProtector rows, changes only the columns chosen by Which armour stats vary, and "
+        "copies every appearance field: model, icons, slot and name. The runtime draws one id on each "
+        "pickup, on top of the ordinary +0 to +10 reroll.\n\n"
+        "Example: four variants of the same helm give four defence profiles under one model. Risk: "
+        "each clone costs about 416 bytes before compression; keep the count modest on large "
+        "modpacks. Requires Different stats on every pickup and the loot-variants DLL."
     ),
     "armor_variant_stats": (
         'Chooses which armour numbers the extra stat variants may change.'
         "\n\n"
-        'It only takes effect when Different stats on every pickup is on and Extra stat variants per '
-        'armour piece is between 1 and 8; with a blank count the selected groups are ignored, and the '
-        'window says so below the options. Unticked groups keep the input values, and no groups '
-        'selected means every group. Negation covers the eight damage-type cut rates, resistance the '
-        'seven status resistances, poise durability and toughness correction, and weight how heavy '
-        'the piece is.'
-        "\n\n"
+        'This is a sub-option of Different stats on every pickup: it only takes effect when that '
+        'option is on, the loot-variants DLL is installed and Extra stat variants per armour piece is '
+        'between 1 and 8. With a blank count the groups are ignored, and the window says so below the '
+        'options. Unticked groups keep the input values, and no groups selected means every group. '
+        'Negation covers the eight damage-type cut rates, resistance the seven status resistances, '
+        'poise durability and toughness correction, and weight how heavy the piece is.\n\n'
         'Example: negation plus resistance gives different protection but identical poise and weight. '
         'Risk: wide ranges produce unusual pieces, though values stay inside the vanilla range of the '
-        "piece's own slot. Requires the loot-variants DLL."
+        "piece's own slot. Requires Different stats on every pickup and the loot-variants DLL."
     ),
     "rarity_labels": (
-        "Adds a plain-text rarity tag to weapon and armour names in the patched item text.\n\n"
-        "The game's item archives contain no verified colour control code, so this writes an honest "
-        "label instead: a Common, Uncommon, Rare or Legendary row gets [COMMON], [UNCOMMON], [RARE] "
-        "or [LEGENDARY] after its name. The tag comes from the row's own rarity field and is "
-        "idempotent, so running twice never stacks labels.\n\n"
-        "Example: Iron Helmet [RARE] in the inventory. Risk: the tag is literal text; if a real "
-        "colour code is confirmed later it can replace the brackets without changing the rest."
+        "Adds a coloured rarity tag to weapon and armour names in the patched item text.\n\n"
+        "Seven tiers are used, not the four the game's own rarity field holds: Common (white), "
+        "Masterwork (green), Rare (blue), Epic (violet), Legendary (yellow), Mythic (orange) and "
+        "Unique (pink). A weapon's tier comes from its rarity field and its upgrade ceiling, so a "
+        "fully infusable +25 weapon is promoted one tier and a weapon that cannot be reinforced at "
+        "all is Unique; armour uses the four base tiers. The tag is written as (Rare), not [RARE], "
+        "and the word is coloured with the game's own <font color> tag, so it shows in menus and on "
+        "the pickup banner. The tag is idempotent, so running twice never stacks labels.\n\n"
+        "Example: Iron Helmet (Rare) with Rare in blue in the inventory. Risk: the floor glow under a "
+        "dropped item is set by the game from the item type, not from the name, so it is not "
+        "recoloured by this; that would need per-row game-parameter edits."
+    ),
+    "rarity_color_names": (
+        "Colours the entire item name in the rarity colour, not only the (Rare) tag.\n\n"
+        "Off leaves the name plain and only the tag coloured; on wraps the whole name in the same "
+        "<font color> tag, so a Legendary weapon reads in yellow from end to end. It needs Rarity "
+        "labels in item names on, and it is a display choice only: it changes no game value and no "
+        "drop.\n\n"
+        "Example: <font color> is applied to the whole line, so Mythic Longsword shows in orange. "
+        "Risk: a very long name in a narrow menu slot can wrap; the colour itself is the same tag the "
+        "game already renders."
     ),
     "random_armor_drops": (
         "Moves armor to other enemies without changing the armor.\n\n"

@@ -125,28 +125,41 @@ class LootDialog:
                                                               "you want to judge first."),
                               style="Warn.TLabel")
         self.note.pack(fill="x", padx=10, pady=4)
-        self.run = ttk.Button(self.top, text=self.app.t("dlg:simulate", "Simulate"), style="Run.TButton",
-                              command=self._run)
-        self.run.pack(pady=(0, 10))
+        buttons = ttk.Frame(self.top)
+        buttons.pack(pady=(0, 10))
+        self.run = ttk.Button(buttons, text=self.app.t("dlg:simulate", "Simulate kills"),
+                              style="Run.TButton", command=lambda: self._run("simulate"))
+        self.run.pack(side="left", padx=(0, 6))
         Tooltip(self.run, self.app.t("dlg:tip_sim", "Build the tables and show what N random kills drop. "
-                                              "Writes no file."))
+                                                      "Writes no file."))
+        self.preview = ttk.Button(buttons, text=self.app.t("dlg:preview", "Preview full run"),
+                                  style="TButton", command=lambda: self._run("preview"))
+        self.preview.pack(side="left")
+        Tooltip(self.preview, self.app.t("dlg:tip_preview_run", "Run every pass and print the whole console "
+                                                                 "summary (the log), but write no file and do "
+                                                                 "not compress. The seed, options and tables are "
+                                                                 "exactly those of a real run, so this is the cheap "
+                                                                 "way to try a set before committing."))
         self.top.bind("<Escape>", lambda _event: self._close())
         self.top.deiconify()
         self.top.focus_set()
 
-    def _run(self) -> None:
+    def _run(self, mode: str = "simulate") -> None:
         if self.busy or self.app.running:
             return
-        try:
-            n = int(self.count.get().strip())
-        except ValueError:
-            messagebox.showerror(self.app.t("dlg:title_cannot", "Cannot simulate"),
-                                 self.app.t("dlg:kills_number", "Kills must be a whole number."),
-                                 parent=self.top)
-            return
+        preview = mode == "preview"
+        n = 20
+        if not preview:
+            try:
+                n = int(self.count.get().strip())
+            except ValueError:
+                messagebox.showerror(self.app.t("dlg:title_cannot", "Cannot simulate"),
+                                     self.app.t("dlg:kills_number", "Kills must be a whole number."),
+                                     parent=self.top)
+                return
         values = self.app.values()
-        values["simulate"] = max(1, min(200, n))
-        values["dry_run"] = False
+        values["simulate"] = None if preview else max(1, min(200, n))
+        values["dry_run"] = preview
         values["repack"] = False
         raw = self.seed.get().strip()
         try:
@@ -170,6 +183,7 @@ class LootDialog:
         argv = options.argv_from_values(values)
         self.text.delete("1.0", "end")
         self.run.configure(state="disabled", text=self.app.t("dlg:running", "Running ..."))
+        self.preview.configure(state="disabled")
         self.busy = True
         self.app.sim_busy = True
         threading.Thread(target=self._worker, args=(argv,), daemon=True).start()
@@ -209,11 +223,14 @@ class LootDialog:
             self.text.see("end")
             self.busy = False
             self.app.sim_busy = False
-            self.run.configure(state="normal", text=self.app.t("dlg:simulate", "Simulate"))
+            self.run.configure(state="normal", text=self.app.t("dlg:simulate", "Simulate kills"))
+            self.preview.configure(state="normal")
             return
         if kind == "result":
             self.busy = False
             self.app.sim_busy = False
+            self.run.configure(state="normal", text=self.app.t("dlg:simulate", "Simulate kills"))
+            self.preview.configure(state="normal")
         if self.busy and self.top.winfo_exists():
             try:
                 self.top.after(200, self._poll)

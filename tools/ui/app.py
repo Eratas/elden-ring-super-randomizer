@@ -450,12 +450,15 @@ class App:
         self.install_btn.pack(side="left", padx=(0, 8))
         Tooltip(self.install_btn, self.t("ui:tip_install_dll", "Copy the optional loot-variants DLL into the "
                                                                 "Mod Engine dll/offline folder so pickups can be "
-                                                                "rerolled at runtime. It writes no game data. The "
-                                                                "DLL needs loot_variants.txt beside regulation.bin "
-                                                                "and checks a fingerprint bind; its give-call "
-                                                                "patterns are verified on game 1.16.1 with 1.17.1 "
-                                                                "table layouts, so re-run the AOB verifier and "
-                                                                "rebuild after a game update."))
+                                                                "rerolled at runtime. The folder is detected "
+                                                                "automatically and the choice is remembered; use "
+                                                                "Browse to pick another. It writes no game data. The "
+                                                                "DLL needs loot_variants.txt beside it or beside "
+                                                                "regulation.bin (the next run copies it there) and "
+                                                                "checks a fingerprint bind; its give-call patterns "
+                                                                "are verified on game 1.16.1 with 1.17.1 table "
+                                                                "layouts, so re-run the AOB verifier and rebuild "
+                                                                "after a game update."))
 
         self.install_shops_btn = ttk.Button(tools, text=self.t("ui:install_shops_dll", "Install shops DLL"),
                                             style="TButton", command=lambda: self._install_dll("shops_periodic"))
@@ -479,16 +482,10 @@ class App:
         self.sim_btn = ttk.Button(runbar, text=self.t("ui:sim", "Loot simulator"), style="TButton",
                                   command=self._loot_dialog)
         self.sim_btn.pack(side="right", padx=6)
-        self.preview_btn = ttk.Button(runbar, text=self.t("ui:preview", "Preview"), style="TButton",
-                                      command=lambda: self._run("preview"))
-        self.preview_btn.pack(side="right", padx=(6, 0))
-        Tooltip(self.preview_btn, self.t("ui:tip_preview", "Run every pass and print the console summary, "
-                                                       "but write no file and no report. The seed, options "
-                                                       "and tables are exactly those of a real run, so this "
-                                                       "is the cheap way to try a set; to read a mapping line "
-                                                       "by line, run for real and open mapping.txt."))
-        Tooltip(self.sim_btn, self.t("ui:tip_sim", "Show what N random kills would drop with the current "
-                                                   "settings. Writes nothing."))
+        Tooltip(self.sim_btn, self.t("ui:tip_sim", "Open the loot simulator to run the current settings in "
+                                                    "memory and read the full log: simulate N random kills, or "
+                                                    "preview every pass and print the whole summary. Writes no "
+                                                    "file."))
         Tooltip(self.repack_btn, self.t("ui:tip_repack", "Rewrite the input unchanged. Repairs a "
                                                         "regulation.bin another tool wrote in a form the "
                                                         "game rejects."))
@@ -1274,9 +1271,7 @@ class App:
         if self.running or getattr(self, "sim_busy", False):
             return
         v = self.values()
-        if mode == "preview":
-            v["dry_run"], v["repack"] = True, False
-        elif mode == "repack":
+        if mode == "repack":
             v["dry_run"], v["repack"] = False, True
         else:
             v["dry_run"], v["repack"] = False, False
@@ -1295,6 +1290,11 @@ class App:
             messagebox.showerror(self.t("dlg:title_cannot", "Cannot start"), str(e), parent=self.root)
             return
         argv = options.argv_from_values(v)
+        # Tell the engine where the Mod Engine dll/offline folder is so it can drop the runtime
+        # manifests next to the installed DLL (see install_runtime / --mod-loader).
+        mod_loader = self._resolve_mod_loader()
+        if mod_loader is not None:
+            argv += ["--mod-loader", str(mod_loader)]
         if not v["repack"]:
             problem = self._dll_error(v)
             if problem:
@@ -1449,18 +1449,27 @@ class App:
                             self.t("ui:backup_done_body", "Original files copied to:\n{0}").format(bdir),
                             parent=self.root)
 
+    def _resolve_mod_loader(self) -> Path | None:
+        """The Mod Engine dll/offline folder: the saved choice first, else auto-detected, else None.
+
+        A folder the owner picked is reused; with none saved the tool looks for a Mod Engine root on
+        its own (install_runtime.find_target). The result is remembered so later runs and the
+        Install buttons use the same folder, and the engine copies the runtime manifests there.
+        """
+        saved = str(self.cfg.get("mod_loader") or "").strip()
+        if saved and Path(saved).is_dir():
+            return Path(saved)
+        found = install_runtime.find_target()
+        if found is not None:
+            self.cfg["mod_loader"] = str(found)
+            return found
+        return None
+
     def _install_dll(self, kind: str = "loot_variants") -> None:
         """Copy an optional native mod to the Mod Engine dll/offline folder, no run involved."""
         if self.running:
             return
         shops = kind == "shops_periodic"
-        target = install_runtime.find_target(kind=kind)
-        if target is None:
-            chosen = filedialog.askdirectory(
-                title=self.t("ui:install_dll_pick", "Mod Engine dll/offline folder"), parent=self.root)
-            if not chosen:
-                return
-            target = Path(chosen)
         if install_runtime.find_dll(kind=kind) is None:
             messagebox.showerror(self.t("ui:install_failed", "Install failed"),
                                  self.t("ui:install_no_dll", "The built DLL was not found. "
@@ -1471,9 +1480,18 @@ class App:
                                              "No regulation or save file is changed.") if shops else \
             self.t("ui:install_dll_body", "Install the loot-variants DLL in:\n{0}\n\n"
                                           "No regulation or save file is changed.")
-        if not messagebox.askyesno(
-                self.t("ui:install_dll", "Install DLL"), body.format(target), parent=self.root):
-            return
+        # The saved/auto-detected folder is offered first; saying no (or having none) opens the folder
+        # picker so the owner can point at a different Mod Engine install, which is then remembered.
+        target = self._resolve_mod_loader()
+        if not (target is not None
+                and messagebox.askyesno(self.t("ui:install_dll", "Install DLL"),
+                                        body.format(target), parent=self.root)):
+            chosen = filedialog.askdirectory(
+                title=self.t("ui:install_dll_pick", "Mod Engine dll/offline folder"), parent=self.root)
+            if not chosen:
+                return
+            target = Path(chosen)
+            self.cfg["mod_loader"] = str(target)
         try:
             lines = install_runtime.install(dll_dir=target, kind=kind)
         except (ValueError, OSError) as error:
@@ -1482,13 +1500,15 @@ class App:
         for line in lines:
             self._log(line, True)
         done = self.t("ui:install_shop_done", "The shops DLL is installed.\n\n"
-                                             "Generate with --random-shop-stock, copy shops_periodic.txt next "
-                                             "to regulation.bin, and set every_minutes in shops_periodic.ini.") \
+                                             "Generate with --random-shop-stock; the next run copies "
+                                             "shops_periodic.txt next to the DLL automatically, and "
+                                             "every_minutes in shops_periodic.ini sets the interval.") \
             if shops else \
             self.t("ui:install_done_body", "The optional loot mod is installed.\n\n"
-                                           "Generate a regulation with --loot-variants and copy "
-                                           "loot_variants.txt next to it.")
+                                           "Generate a regulation with --loot-variants; the next run copies "
+                                           "loot_variants.txt next to the DLL automatically.")
         messagebox.showinfo(self.t("ui:install_done", "DLL installed"), done, parent=self.root)
+        self._save(now=True)                   # remember the chosen/detected mod loader folder
 
     def _restore_roots(self) -> list[Path]:
         """Folders a rollback may write to, from the *current* selection — never from the manifest.
@@ -1659,7 +1679,7 @@ class App:
         """Backup/Rollback/Install touch the same files a run does: never let them race the worker."""
         state = "normal" if enabled else "disabled"
         for name in ("open_btn", "backup_btn", "revert_btn", "rollback_btn", "install_btn",
-                     "install_shops_btn", "repack_btn", "sim_btn", "preview_btn", "run_btn"):
+                     "install_shops_btn", "repack_btn", "sim_btn", "run_btn"):
             widget = getattr(self, name, None)
             if widget is not None:
                 widget.configure(state=state)

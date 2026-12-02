@@ -98,7 +98,8 @@ D:\mods\my-mod\
   drops.txt               <- enemy drop tables
   hp.txt, runes.txt       <- enemy hit points and rune drops
   loot_variants.txt       <- CONTENT: used by the runtime DLL; auto-copied beside regulation.bin with
-                             Backup and replace, otherwise copy it there yourself
+                             Backup and replace, and next to the DLL when a Mod Engine folder is set
+                             (--mod-loader / the remembered Install DLL folder); otherwise copy it there
   shops_periodic.txt      <- CONTENT: same, for the shops DLL
   variants.txt            <- the human-readable report of the same data (do NOT copy this one)
 ```
@@ -185,16 +186,20 @@ the **Enemies** section is only health and runes.
 * **Backup / Revert / Rollback** — copy the input files (including the whole `msg` tree) aside, restore
   the newest backup, or choose any backup and check its checksums before restoring it.
 * **Install DLL** — copies the optional loot-variants native mod into the Mod Engine `dll/offline`
-  folder. It writes no game data and can be used before or after a run.
-* **Loot simulator** — pick how many kills (1–200) and a seed; it builds the tables with the settings
-  currently ticked and lists what those kills dropped, weapon affinity and upgrade level included.
-  Nothing is written, nothing is compressed, so it costs seconds. The safe way to judge a seed.
+  folder. The folder is detected automatically (and the choice is remembered); say no at the prompt to
+  pick a different one with the folder browser. It writes no game data and can be used before or after
+  a run. After a run the tool also drops `loot_variants.txt` / `shops_periodic.txt` next to the DLL.
+* **Loot simulator** — pick how many kills (1–200) and a seed to list what those kills dropped (weapon
+  affinity and upgrade level included), or choose **Preview full run** to run every pass and read the
+  whole console summary (the log) without writing or compressing anything. Both use the settings
+  currently ticked, cost seconds, and write nothing — the safe way to judge a seed or a set.
 * **Find** next to the input field, the Oodle DLL and the text-archive folder searches this machine
   (Steam library, the usual Games folders, mod folders) and fills the field with the first hit; the
   others land in the dropdown.
 * **Language** — the **Aa** dropdown, top right. It changes the window only: reports, console output and
-  the game text stay in English. English plus thirteen complete packs: German, Spanish, French, Italian,
-  Dutch, Polish, Portuguese (Brazil), Swedish, Finnish, Russian, Japanese, Korean, Simplified Chinese.
+  the game text stay in English. English plus fourteen complete packs: German, Spanish, French, Italian,
+  Dutch, Polish, Portuguese (Brazil), Portuguese (Portugal), Swedish, Finnish, Russian, Japanese, Korean,
+  Simplified Chinese.
   Adding one more is a single file, `tools/lang_<code>.py` — anything missing falls back to English per
   string, so a half-finished pack still runs. Start in a given language with
   `python tools/gui.py --lang pt`.
