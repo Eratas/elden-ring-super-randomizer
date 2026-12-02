@@ -10,18 +10,18 @@ import tkinter as tk
 from tkinter import font as tkfont
 from tkinter import ttk
 
-BG = "#0e0d0b"          # window and section background - a warm near-black, the ER menu's base
-PANEL = "#191611"       # entry / combobox field, log - a lifted warm dark
-BAR = "#080706"         # top and bottom bars - the deepest tone
-FG = "#e9e0c9"          # parchment / bone text
-MUTED = "#9b9079"       # aged gold-grey for secondary text
-ACCENT = "#c6a24a"      # antique gold - the run button, section markers, the progress bar
-ACCENT_DARK = "#5f4a17" # dark bronze - secondary buttons and scrollbar troughs
-ACCENT_HOVER = "#e2c268"  # bright gold - hover / pressed
-BORDER = "#3a3222"      # dark bronze border
-OK = "#8fa06a"          # muted moss green
-WARN = "#d8a542"        # amber gold
-ERR = "#ca6a5c"         # muted blood red (lightened from #b9564c to clear WCAG AA on the dark log panel)
+BG = "#201d1a"          # window and section background - a warm charcoal, lifted from near-black
+PANEL = "#2b2723"       # entry / combobox field, log - a lifted warm panel
+BAR = "#141210"         # top and bottom bars - the deepest tone, but never pure black
+FG = "#f4ecdd"          # bright bone text
+MUTED = "#b3a68c"       # lighter aged gold-grey for secondary text
+ACCENT = "#e9b949"      # vibrant amber-gold - the run button, section markers, the progress bar
+ACCENT_DARK = "#7a5a1e" # deep bronze - secondary buttons and scrollbar troughs
+ACCENT_HOVER = "#f6cf6b"  # bright gold - hover / pressed
+BORDER = "#4a4033"      # warm bronze border
+OK = "#9db877"          # muted moss green
+WARN = "#f0b84a"        # amber gold
+ERR = "#e8776a"         # soft coral red (clear of WCAG AA on the dark log panel)
 
 FONT = "Segoe UI"
 MONO = "Consolas"
@@ -64,6 +64,7 @@ def init(root: tk.Tk) -> dict[str, tkfont.Font]:
     style.configure("Bar.TFrame", background=BAR)
     style.configure("TLabel", background=BG, foreground=FG)
     style.configure("Muted.TLabel", background=BG, foreground=MUTED, font=fonts["small"])
+    style.configure("Active.TLabel", background=BAR, foreground=ACCENT, font=fonts["small"])
     style.configure("Title.TLabel", background=BAR, foreground=FG, font=fonts["title"])
     style.configure("Warn.TLabel", background=BG, foreground=WARN, font=fonts["small"])
     style.configure("Error.TLabel", background=BG, foreground=ERR)

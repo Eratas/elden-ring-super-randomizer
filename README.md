@@ -10,21 +10,22 @@ Written for game version **1.17.1** (Shadow of the Erdtree included) and the
 [Elden Ring Reforged](https://www.nexusmods.com/eldenring/mods/11542) output all work as input, so you
 can stack this on top of them.
 
-> **What's new in v1.0.17** — **two Portuguese variants.** The single Portuguese pack is now split into
+> **What's new in v1.1.0** — **a lighter, simpler window and more presets.** A clean two-pane layout
+> (a section list with live counts, one section at a time), a lighter and more vibrant palette, and
+> eight new focused presets (25 in total). The start banner and the per-section bulk buttons are gone —
+> presets are the way to switch things on. Full notes in the [Changelog](#changelog).
+
+> **Previously in v1.0.17** — **two Portuguese variants.** The single Portuguese pack is split into
 > **Português (Brasil)** and **Português (Portugal)**, so each reads naturally to its speakers, and a
-> broken language pack now falls back to English cleanly instead of masking the error. Full notes in the
-> [Changelog](#changelog).
+> broken language pack now falls back to English cleanly instead of masking the error.
 
 > **Previously in v1.0.16** — **fully translated and hardened.** Every window and dialog string, the
 > Loot simulator included, is now translated in all 13 languages, and `check_packs.py --en` prints the
-> English source and verifies it is healthy before a translator starts. The longest tooltips were
-> tightened without dropping a fact, and the remaining edge cases now fail soft: a malformed name line,
-> an unreadable folder, an all-wildcard AOB pattern and a garbled shop block index no longer crash the
-> tool. Full notes in the [Changelog](#changelog).
+> English source and verifies it is healthy before a translator starts.
 
 **Nothing is switched on when it starts.** You tick what you want, every control explains itself on
 hover, options that cannot be used are greyed out, and the window remembers its size, its paths and
-every setting. Current version: **1.0.17**, last updated **2026-11-30**.
+every setting. Current version: **1.1.0**, last updated **2026-12-03**.
 
 ```
 Files and output
@@ -732,6 +733,13 @@ game's own `oo2core_6_win64.dll` that the user already has.
   redistribute the game's files or DLL.
 
 ## Changelog
+
+**1.1.0** — 2026-12-03 — **a lighter, simpler window and more presets.** The window is now a clean
+two-pane layout: a section list with live counts on the left, one section at a time on the right, and a
+lighter, more vibrant palette. The dismissible start banner and the per-section bulk buttons are gone —
+presets are the way to switch things on — and the bottom bar shows how many switches are on. Eight
+focused presets join the set (Weapons only, Armour only, Spells only, Consumables only, Enemy HP only,
+Runes and HP, Flasks and starting items, Shop stock), for 25 in total.
 
 **1.0.17** — 2026-11-30 — **two Portuguese variants.** The single Portuguese pack is split into
 `pt_br` (Brazil) and `pt_pt` (Portugal), generated from one source with European usages (ficheiro,

@@ -321,6 +321,52 @@ def _read_groups(boxes: dict, var: tk.StringVar) -> None:
         v.set(item in picked if picked else True)
 
 
+class NavItem(tk.Frame):
+    """One row in the left-hand section list: a marker, the section name, and a count of
+       what is switched on (or, while searching, how many options match).  The whole row is
+       clickable; the active row is lifted to the panel tone with a gold marker."""
+
+    def __init__(self, master, title: str, count_var: tk.StringVar, on_click) -> None:
+        super().__init__(master, bg=theme.BAR, highlightthickness=0, bd=0)
+        self.on_click = on_click
+        self.count_var = count_var
+        self.active = False
+        self.dot = tk.Label(self, text="\u25cf", bg=theme.BAR, fg=theme.ACCENT_DARK,
+                            font=theme.font(small=True), padx=0)
+        self.dot.pack(side="left", padx=(10, 5))
+        self.label = tk.Label(self, text=title, bg=theme.BAR, fg=theme.MUTED, font=theme.font(), anchor="w")
+        self.label.pack(side="left", fill="x", expand=True)
+        self.count = tk.Label(self, textvariable=count_var, bg=theme.BAR, fg=theme.MUTED,
+                              font=theme.font(small=True), padx=6)
+        self.count.pack(side="right")
+        for widget in (self, self.dot, self.label, self.count):
+            widget.bind("<Button-1>", lambda _event: self.on_click())
+            widget.bind("<Enter>", self._hover, add="+")
+            widget.bind("<Leave>", self._leave, add="+")
+
+    def _paint(self, bg: str, fg: str, dot: str, count: str | None = None) -> None:
+        for widget in (self, self.dot, self.label, self.count):
+            widget.configure(bg=bg)
+        self.label.configure(fg=fg)
+        self.count.configure(fg=count or fg)
+        self.dot.configure(fg=dot)
+
+    def _hover(self, _event=None) -> None:
+        if not self.active:
+            self._paint(theme.PANEL, theme.FG, theme.ACCENT_DARK, theme.MUTED)
+
+    def _leave(self, _event=None) -> None:
+        if not self.active:
+            self._paint(theme.BAR, theme.MUTED, theme.ACCENT_DARK, theme.MUTED)
+
+    def set_active(self, active: bool) -> None:
+        self.active = active
+        if active:
+            self._paint(theme.PANEL, theme.FG, theme.ACCENT, theme.ACCENT)
+        else:
+            self._paint(theme.BAR, theme.MUTED, theme.ACCENT_DARK, theme.MUTED)
+
+
 def _commit_groups(boxes: dict, var: tk.StringVar, on_change) -> None:
     picked = [item for item, v in boxes.items() if v.get()]
     if len(picked) == len(boxes):

@@ -43,8 +43,8 @@ from ui.lootdialog import LootDialog, QueueWriter  # noqa: E402
 from ui.widgets import (  # noqa: E402
     INDENT,
     PAD,
+    NavItem,
     ScrollFrame,
-    Section,
     Tooltip,
     check_row,
     groups_row,
@@ -57,12 +57,10 @@ HERE = Path(__file__).resolve().parent.parent
 CONFIG = ((Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else HERE) / "settings.json")
 RECENT_MAX = 8
 MIN_SIZE = (1180, 540)
+NAV_WIDTH = 244             # the left-hand section list
 CMD_MAX = 170               # command preview length before the ellipsis
 OUTPUTS_MAX = 24            # remembered input->output pairs
 STATUS_CHARS = 34           # fixed-width status line; long messages keep their full text in the hover tip
-DEFAULT_OPEN = {"files": True, "loot": True, "prices": False, "weapons": False,
-                "weapon_effects": False, "gems": False, "gear": False, "drops": False,
-                "goods": False, "spells": False, "world": False, "advanced": False}
 PATH_KEYS = ("input", "output", "oodle_dll", "archives")
 
 # The passes in the order randomize.py runs them.  phases.py is the single source both the engine and
@@ -158,6 +156,24 @@ def preset_text(key: str, value: object) -> str:
     return str(value)
 
 
+class _Page:
+    """The right-hand page for one section: a body frame plus a row counter.
+
+    It stands in for the old collapsible Section so `_add_option` can keep using
+    `page.body` and `page.next_row()` unchanged; the two-pane shell just packs the
+    selected page and forgets the rest.
+    """
+
+    def __init__(self, body: ttk.Frame) -> None:
+        self.body = body
+        self._row = 0
+
+    def next_row(self) -> int:
+        row = self._row
+        self._row += 1
+        return row
+
+
 class App:
     def __init__(self, root: tk.Tk) -> None:
         self.root = root
@@ -171,7 +187,11 @@ class App:
         self.vars: dict[str, tk.Variable] = {}
         self.widgets: dict[str, list] = {}
         self.kinds: dict[str, list[str]] = {}
-        self.sections: dict[str, Section] = {}
+        self.pages: dict[str, ttk.Frame] = {}       # one right-hand page per section
+        self._page_objs: dict[str, _Page] = {}
+        self.nav_buttons: dict[str, NavItem] = {}
+        self._group_opts: dict[str, list] = {}
+        self.cur: str | None = None
         self._row_widgets: dict[str, list] = {}     # every widget in an option's row, for the Find filter
         self.recent: dict[str, list[str]] = {k: list(self.cfg.get("recent", {}).get(k, [])) for k in PATH_KEYS}
         self.saved: dict = migrate_saved(self.cfg.get("values", {}))
@@ -282,7 +302,10 @@ class App:
         values = self.values()
         for child in self.root.winfo_children():
             child.destroy()
-        self.vars, self.widgets, self.kinds, self.sections = {}, {}, {}, {}
+        self.vars, self.widgets, self.kinds = {}, {}, {}
+        self.pages, self._page_objs, self.nav_buttons = {}, {}, {}
+        self._group_opts = {}
+        self.cur = None
         self._row_widgets = {}
         self._choice_guard = False
         self.lang = code
@@ -366,21 +389,14 @@ class App:
         about_btn.pack(side="right", padx=4)
         Tooltip(about_btn, self.t("ui:tip_about", "Version, credits, and the GitHub links."))
 
-        # Find bar: a thin row under the top bar.  Typing hides every option whose name or text does not
-        # match; clearing it shows everything again.  It never scrolls away because it is packed at the top.
-        fbar = ttk.Frame(self.root, style="Bar.TFrame")
-        fbar.pack(fill="x", side="top")
-        ttk.Label(fbar, text=self.t("ui:find", "Find"), style="Muted.TLabel").pack(
-            side="left", padx=(PAD, 4), pady=2)
-        self.filter_var = tk.StringVar(value="")
-        find_entry = ttk.Entry(fbar, textvariable=self.filter_var)
-        find_entry.pack(side="left", fill="x", expand=True, padx=(0, 6), pady=2)
-        find_entry.bind("<KeyRelease>", self._on_filter)
-        Tooltip(find_entry, self.t("ui:tip_find_box", "Hide every option whose name or text does not match. "
-                                                       "Clear the box to show everything again."))
-        self.root.bind("<Control-f>", lambda _event: find_entry.focus_set())
-        self.filter_count = ttk.Label(fbar, text="", style="Muted.TLabel")
-        self.filter_count.pack(side="left", padx=(0, PAD), pady=2)
+        # Main split: a fixed-width section list on the left, the selected section on the
+        # right.  The right side scrolls; the left list scrolls on its own.
+        main = ttk.Frame(self.root, style="TFrame")
+        main.pack(fill="both", expand=True, side="top")
+        self._build_nav(main)
+        content = ScrollFrame(main)
+        content.pack(side="left", fill="both", expand=True)
+        self.content = content
 
         # bottom block: a thin progress line, the command, then status + buttons.  Nothing here scrolls,
         # so no button can end up behind the taskbar; the log is a toggle so it costs no height by default.
@@ -416,6 +432,9 @@ class App:
         self.clock = tk.StringVar(value="")
         ttk.Label(statusbar, textvariable=self.clock, style="Muted.TLabel").grid(
             row=0, column=1, sticky="e", padx=(8, 0))
+        self.active_var = tk.StringVar(value="")
+        ttk.Label(statusbar, textvariable=self.active_var, style="Active.TLabel").grid(
+            row=0, column=2, sticky="e", padx=(12, 0))
         buttonbar = ttk.Frame(actions, style="Bar.TFrame")
         buttonbar.grid(row=1, column=0, sticky="ew", padx=(PAD, PAD), pady=5)
         buttonbar.columnconfigure(0, weight=1)
@@ -500,39 +519,107 @@ class App:
             self.log.pack(fill="x", side="bottom", before=foot)
             self.log_btn.configure(text=self.t("ui:hide_log", "Hide log"))
 
-        page = ScrollFrame(self.root)
-        page.pack(fill="both", expand=True, side="top")
-        self.page = page
+        # Build one page per section into the right-hand scroll body; only the selected
+        # page is packed (see _show_section).
         for key, title in options.GROUPS:
             opts = [o for o in options.OPTIONS if o.group == key and o.gui]
             if not opts:
                 continue
-            sec = Section(page.body, title, open_=DEFAULT_OPEN.get(key, False),
-                          tip=self.t(f"ui:sec_tip:{key}", SECTION_TIPS.get(key, "")))
-            sec.title = self.t(f"ui:sec:{key}", title)
-            sec._label()
-            sec.pack(fill="x")
-            self.sections[key] = sec
+            self._group_opts[key] = opts
+            page = ttk.Frame(self.content.body, style="TFrame")
+            page.columnconfigure(0, weight=1)
+            self._build_page_header(page, key, title)
+            body = ttk.Frame(page, style="TFrame")
+            body.columnconfigure(1, weight=1)
+            body.pack(fill="x", padx=(PAD, PAD), pady=(4, 8))
+            pg = _Page(body)
+            self.pages[key] = page
+            self._page_objs[key] = pg
             for o in opts:
-                before = sec._row
-                self._add_option(sec, o)
-                if sec._row > before:                       # an option that was actually placed
-                    self._row_widgets[o.key] = sec.body.grid_slaves(row=before)
+                before = pg._row
+                self._add_option(pg, o)
+                if pg._row > before:                       # an option that was actually placed
+                    self._row_widgets[o.key] = body.grid_slaves(row=before)
 
-        self.hint = ttk.Label(page.body, style="Warn.TLabel", text="", wraplength=780, justify="left")
+        self.hint = ttk.Label(self.content.body, style="Warn.TLabel", text="", wraplength=780, justify="left")
         self.hint.pack(fill="x", padx=(PAD, PAD), pady=(2, 8))
         self._update_hints()
         self._add_preset_tools()
 
+    def _build_nav(self, main: ttk.Frame) -> None:
+        """The left column: a Find box, then one clickable row per section with a live count."""
+        nav = ttk.Frame(main, style="Bar.TFrame", width=NAV_WIDTH)
+        nav.pack(side="left", fill="y")
+        nav.pack_propagate(False)
+        findwrap = ttk.Frame(nav, style="Bar.TFrame")
+        findwrap.pack(fill="x", padx=(10, 10), pady=(10, 4))
+        self.filter_var = tk.StringVar(value="")
+        find_entry = ttk.Entry(findwrap, textvariable=self.filter_var)
+        find_entry.pack(fill="x")
+        find_entry.bind("<KeyRelease>", self._on_filter)
+        Tooltip(find_entry, self.t("ui:tip_find_box", "Hide every option whose name or text does not match. "
+                                                       "Clear the box to show everything again."))
+        self.root.bind("<Control-f>", lambda _event: find_entry.focus_set())
+        self.filter_count = ttk.Label(findwrap, text="", style="Muted.TLabel")
+        self.filter_count.pack(anchor="w", pady=(4, 0))
+        self._nav_counts: dict[str, tk.StringVar] = {}
+        # A plain frame, not a ScrollFrame: a second ScrollFrame on the same toplevel unbinds the
+        # first one's wheel handler, which would leave this list unscrollable.  Twelve rows fit the
+        # minimum window height, so no scroll is needed here.
+        listing = ttk.Frame(nav, style="Bar.TFrame")
+        listing.pack(fill="both", expand=True)
+        for key, title in options.GROUPS:
+            opts = [o for o in options.OPTIONS if o.group == key and o.gui]
+            if not opts:
+                continue
+            count = tk.StringVar(value="0")
+            self._nav_counts[key] = count
+            item = NavItem(listing, self.t(f"ui:sec:{key}", title), count,
+                           lambda k=key: self._show_section(k))
+            item.pack(fill="x", pady=1)
+            self.nav_buttons[key] = item
+
+    def _build_page_header(self, page: ttk.Frame, key: str, title: str) -> None:
+        """Title, one line of explanation, and the per-section bulk buttons."""
+        head = ttk.Frame(page, style="TFrame")
+        head.pack(fill="x", padx=(PAD, PAD), pady=(10, 0))
+        ttk.Label(head, text=self.t(f"ui:sec:{key}", title), style="Title.TLabel").pack(anchor="w")
+        tip = self.t(f"ui:sec_tip:{key}", SECTION_TIPS.get(key, ""))
+        if tip:
+            ttk.Label(head, text=tip, style="Muted.TLabel", wraplength=760, justify="left").pack(
+                anchor="w", pady=(2, 0))
+        ttk.Separator(head, orient="horizontal").pack(fill="x", pady=(8, 0))
+
+    def _show_section(self, key: str, apply_filter: bool = True) -> None:
+        """Pack the chosen page into the right pane and mark its nav row active."""
+        page = self.pages.get(key)
+        if page is None:
+            return
+        self.cur = key
+        anchor = getattr(self, "hint", None)
+        for other_key, other in self.pages.items():
+            if other_key == key:
+                if anchor is not None:
+                    other.pack(fill="x", before=anchor)
+                else:
+                    other.pack(fill="x")
+            else:
+                other.pack_forget()
+        for other_key, button in self.nav_buttons.items():
+            button.set_active(other_key == key)
+        self.cfg["last_section"] = key
+        if apply_filter:
+            self._apply_filter(self.filter_var.get())
+
     def _add_preset_tools(self) -> None:
         """Export / import your own bundles as a JSON file, in the Advanced section."""
-        sec = self.sections.get("advanced")
-        if sec is None:
+        pg = self._page_objs.get("advanced")
+        if pg is None:
             return
-        row = sec.next_row()
-        label_at(sec.body, row, self.t("ui:your_presets", "Your presets"),
+        row = pg.next_row()
+        label_at(pg.body, row, self.t("ui:your_presets", "Your presets"),
                  self.t("ui:tip_your_presets", "Save your own bundles to a file and load them back."), padx=PAD)
-        bar = ttk.Frame(sec.body, style="TFrame")
+        bar = ttk.Frame(pg.body, style="TFrame")
         bar.grid(row=row, column=1, sticky="w", padx=PAD, pady=2)
         export = ttk.Button(bar, text=self.t("ui:export", "Export"), style="Small.TButton",
                             command=self._export_presets)
@@ -548,11 +635,11 @@ class App:
     def _indent(self, o: options.Opt) -> int:
         return INDENT if o.needs else 0
 
-    def _add_option(self, sec: Section, o: options.Opt) -> None:
+    def _add_option(self, pg: _Page, o: options.Opt) -> None:
         if o.key == "weapon_names":
             return                                   # the path itself is the archives field under Files
         o = self._tr_opt(o)
-        row = sec.next_row()
+        row = pg.next_row()
         pad = self._indent(o)
 
         if o.kind == "bool":
@@ -566,7 +653,7 @@ class App:
                     "Write a name and a description for every affinity row the somber patch adds, into the "
                     "item text archive (item_dlc02.msgbnd.dcx) of the languages given under Files. Leave "
                     "this off and those rows show a placeholder name in game.")
-            cb = check_row(sec.body, row, label, self.vars[key], tip,
+            cb = check_row(pg.body, row, label, self.vars[key], tip,
                            on_change=(lambda: self._macro(o)) if o.expands else self._changed,
                            padx=pad)
             self.widgets[o.key] = [cb]
@@ -574,13 +661,13 @@ class App:
             return
 
         if o.key == "stamina_rate":                     # two numbers, one row
-            label_at(sec.body, row, o.label, o.tip, pad)
+            label_at(pg.body, row, o.label, o.tip, pad)
             lo, hi = self._pair()
             self.vars[o.key + "_lo"], self.vars[o.key + "_hi"] = lo, hi
-            e1 = ttk.Entry(sec.body, textvariable=lo, width=7)
-            e2 = ttk.Entry(sec.body, textvariable=hi, width=7)
+            e1 = ttk.Entry(pg.body, textvariable=lo, width=7)
+            e2 = ttk.Entry(pg.body, textvariable=hi, width=7)
             e1.grid(row=row, column=1, sticky="w", padx=pad)
-            ttk.Label(sec.body, text=self.t("ui:to", "to"), style="Muted.TLabel").grid(row=row, column=1, sticky="w",
+            ttk.Label(pg.body, text=self.t("ui:to", "to"), style="Muted.TLabel").grid(row=row, column=1, sticky="w",
                                                                       padx=(pad + 64, 0))
             e2.grid(row=row, column=1, sticky="w", padx=(pad + 90, 0))
             for w in (e1, e2):
@@ -608,7 +695,7 @@ class App:
                                                             "item_dlc02.msgbnd.dcx and fill the field "
                                                             "with the first hit.")),
             }.get(o.key)
-            widgets = path_row(sec.body, row, o, self.vars[o.key], self.recent.get(o.key, []),
+            widgets = path_row(pg.body, row, o, self.vars[o.key], self.recent.get(o.key, []),
                                self._browser(o.key), on_change=self._changed, padx=pad, extra=extra,
                                browse_text=self.t("ui:browse", "Browse"))
             self.widgets[o.key] = widgets
@@ -616,7 +703,7 @@ class App:
             return
 
         if o.kind == "groups":
-            w = groups_row(sec.body, row, o, self.vars[o.key], on_change=self._changed, padx=pad,
+            w = groups_row(pg.body, row, o, self.vars[o.key], on_change=self._changed, padx=pad,
                            item_tip=self.t("ui:groups_tip", "Randomize the {item} numbers."))
             self.widgets[o.key] = [w]
             self.kinds[o.key] = ["groups"]
@@ -625,15 +712,15 @@ class App:
         if o.key == "seed":
             # one text field plus two small buttons: a fresh random seed, and copy (the field or the
             # last seed a run printed).
-            label_at(sec.body, row, o.label, o.tip, pad)
-            entry = ttk.Entry(sec.body, textvariable=self.vars[o.key])
+            label_at(pg.body, row, o.label, o.tip, pad)
+            entry = ttk.Entry(pg.body, textvariable=self.vars[o.key])
             entry.grid(row=row, column=1, sticky="ew", padx=pad, pady=2)
             Tooltip(entry, o.tip)
-            roll = ttk.Button(sec.body, text=self.t("ui:reroll", "Random"), style="Small.TButton",
+            roll = ttk.Button(pg.body, text=self.t("ui:reroll", "Random"), style="Small.TButton",
                               command=self._reroll_seed)
             roll.grid(row=row, column=2, sticky="e", padx=(6, 0), pady=2)
             Tooltip(roll, self.t("ui:tip_reroll", "Fill the seed with a fresh random number you can reuse."))
-            copy = ttk.Button(sec.body, text=self.t("ui:copy_seed", "Copy"), style="Small.TButton",
+            copy = ttk.Button(pg.body, text=self.t("ui:copy_seed", "Copy"), style="Small.TButton",
                               command=self._copy_seed)
             copy.grid(row=row, column=3, sticky="e", padx=(4, 0), pady=2)
             Tooltip(copy, self.t("ui:tip_copy_seed", "Copy the seed to the clipboard."))
@@ -644,13 +731,13 @@ class App:
 
         values = list(o.choices)
         if values:
-            self._add_choice_row(sec, row, o, values, pad)
+            self._add_choice_row(pg, row, o, values, pad)
             return
-        w = value_row(sec.body, row, o, self.vars[o.key], on_change=self._changed, padx=pad, kind="entry")
+        w = value_row(pg.body, row, o, self.vars[o.key], on_change=self._changed, padx=pad, kind="entry")
         self.widgets[o.key] = [w]
         self.kinds[o.key] = ["entry"]
 
-    def _add_choice_row(self, sec, row, o, values, pad) -> None:
+    def _add_choice_row(self, pg, row, o, values, pad) -> None:
         """A dropdown that shows each choice in the window's language but keeps the value key.
 
         The label is `ui:tok:<value>` (a pack may translate it; otherwise the raw token shows).  The
@@ -662,8 +749,8 @@ class App:
         value_to_label = {str(v): self.t(f"ui:tok:{v}", str(v)) for v in values}
         current = str(self.vars[o.key].get())
         disp = tk.StringVar(value=value_to_label.get(current, current))
-        label_at(sec.body, row, o.label, o.tip, pad)
-        combo = ttk.Combobox(sec.body, textvariable=disp, values=labels, state="readonly")
+        label_at(pg.body, row, o.label, o.tip, pad)
+        combo = ttk.Combobox(pg.body, textvariable=disp, values=labels, state="readonly")
         combo.grid(row=row, column=1, sticky="ew", padx=pad, pady=2)
         Tooltip(combo, o.tip)
         # a readonly combobox keeps its text selected after a pick, which reads as "still active";
@@ -1019,8 +1106,43 @@ class App:
                     w.state(["!disabled"] if active else ["disabled"])
         self._update_preview()
         self._update_hints()
+        self._update_active_count()
+        if not (self.filter_var.get() or "").strip():
+            self._refresh_nav_counts(None)
         if save:
             self._save()
+
+    def _refresh_nav_counts(self, matches: dict | None) -> None:
+        """Set each nav row's count: matches while searching, otherwise switches turned on."""
+        if not getattr(self, "nav_buttons", None):
+            return
+        for key in self.nav_buttons:
+            if matches is not None:
+                count = matches.get(key, 0)
+            else:
+                count = self._count_on(self._group_opts.get(key, ()))
+            var = self._nav_counts.get(key)
+            if var is not None:
+                var.set(str(count))
+
+    def _count_on(self, opts) -> int:
+        """How many on/off switches in `opts` are currently on (the meaningful 'what is enabled')."""
+        n = 0
+        for o in opts:
+            if o.kind != "bool" or o.key not in self.vars:
+                continue
+            var = self.vars[o.key]
+            if isinstance(var, tk.BooleanVar) and var.get():
+                n += 1
+        return n
+
+    def _update_active_count(self) -> None:
+        """The 'N enabled' line in the bottom bar: how many switches are on right now."""
+        var = getattr(self, "active_var", None)
+        if var is None:
+            return
+        n = self._count_on(options.OPTIONS)
+        var.set("\u25cf " + self.t("ui:active_count", "{n} enabled").format(n=n))
 
     @staticmethod
     def _enable_group(bar, active: bool) -> None:
@@ -1097,13 +1219,13 @@ class App:
     def _apply_filter(self, query: str) -> None:
         """Hide every option whose (translated) label and tip do not contain the query.
 
-        A section left with no matching option is hidden too, so a search does not leave a column of
-        empty headers.  Clearing the box shows every section again, in their original order (sections
-        are re-packed in GROUPS order before the hint so the order stays stable).
+        The left-hand counts switch to match totals while searching; the right pane jumps to
+        the first section that still has a match if the current one has none.  Clearing the box
+        brings back the active counts and the current section at full height.
         """
         q = (query or "").strip().lower()
         shown = total = 0
-        visible: dict[str, int] = {}
+        matches: dict[str, int] = {}
         for o in options.OPTIONS:
             widgets = self._row_widgets.get(o.key)
             if not widgets:
@@ -1122,16 +1244,16 @@ class App:
                     widget.grid_remove()
             if match:
                 shown += 1
-                visible[o.group] = visible.get(o.group, 0) + 1
-        anchor = getattr(self, "hint", None)
-        for key, sec in self.sections.items():
-            if (not q) or visible.get(key, 0) > 0:
-                if anchor is not None:
-                    sec.pack(fill="x", before=anchor)
-                else:
-                    sec.pack(fill="x")
-            else:
-                sec.pack_forget()
+                matches[o.group] = matches.get(o.group, 0) + 1
+        if q:
+            self._refresh_nav_counts(matches)
+            if matches.get(self.cur, 0) == 0:
+                for key, _title in options.GROUPS:
+                    if matches.get(key, 0) > 0:
+                        self._show_section(key, apply_filter=False)
+                        break
+        else:
+            self._refresh_nav_counts(None)
         self.filter_count.configure(text=(f"{shown}/{total}" if q else ""))
 
     def _copy_log(self) -> None:
@@ -1180,7 +1302,8 @@ class App:
                               for k, v in self.vars.items()
                               if k in options.BY_KEY or k == "weapon_names_on"}
         self.cfg["recent"] = dict(self.recent)
-        self.cfg["sections"] = {k: s.is_open for k, s in self.sections.items()}
+        if self.cur:
+            self.cfg["last_section"] = self.cur
         preset = self.preset_var.get()
         self.cfg["preset"] = preset if preset in presets.labels() else None
         inp = (self.vars["input"].get() or "").strip()
@@ -1195,11 +1318,12 @@ class App:
             self._log("# could not save settings; they will not persist\n")
 
     def _restore_sections(self) -> None:
-        want = self.cfg.get("sections")
-        if isinstance(want, dict):
-            for k, sec in self.sections.items():
-                if isinstance(want.get(k), bool):
-                    sec.setOpen(want[k])
+        """Open the last section shown (two-pane: one page at a time), else the first one."""
+        last = self.cfg.get("last_section")
+        if not (isinstance(last, str) and last in self.pages):
+            last = next(iter(self.pages), None)
+        if last:
+            self._show_section(last)
 
     def _reset(self) -> None:
         if not messagebox.askyesno(self.t("dlg:title_reset", "Reset"),
@@ -1215,7 +1339,7 @@ class App:
                 if isinstance(var, tk.BooleanVar):
                     var.set(bool(o.default))
                 else:
-                    var.set("" if o.default is None else str(o.default))
+                    var.set(preset_text(o.key, o.default))
             self.vars["weapon_names_on"].set(True)
             for o in options.OPTIONS:
                 if o.kind != "pair" or o.key + "_lo" not in self.vars:

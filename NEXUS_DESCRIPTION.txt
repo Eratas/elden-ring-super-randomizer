@@ -4,11 +4,11 @@ A window and a command line tool for [b]regulation.bin[/b] — the single parame
 
 Written for game version [b]1.17.1[/b] (Shadow of the Erdtree included) and the [url=https://www.nexusmods.com/site/mods/617]Mod Engine 2[/url] [b]1.4[/b] / [b]ERR[/b] mod loaders. Vanilla, the [url=https://www.nexusmods.com/eldenring/mods/12]Item and Enemy Randomizer[/url] and [url=https://www.nexusmods.com/eldenring/mods/11542]Elden Ring Reforged[/url] output all work as input, so you can stack this on top of them.
 
-[quote][b]What's new in v1.0.17[/b] — [b]two Portuguese variants.[/b] The single Portuguese pack is now split into [b]Português (Brasil)[/b] and [b]Português (Portugal)[/b], so each reads naturally to its speakers, and a broken language pack now falls back to English cleanly instead of masking the error. Full notes in the [url=#changelog]Changelog[/url].[/quote]
+[quote][b]What's new in v1.1.0[/b] — [b]a lighter, simpler window and more presets.[/b] A clean two-pane layout (a section list with live counts, one section at a time), a lighter and more vibrant palette, and eight new focused presets (25 in total). The start banner and the per-section bulk buttons are gone — presets are the way to switch things on. Full notes in the [url=#changelog]Changelog[/url].[/quote]
 
-[quote][b]Previously in v1.0.16[/b] — [b]fully translated and hardened.[/b] Every window and dialog string, the Loot simulator included, is now translated in all 13 languages, and check_packs.py --en prints the English source and verifies it is healthy before a translator starts. The longest tooltips were tightened without dropping a fact, and the remaining edge cases now fail soft: a malformed name line, an unreadable folder, an all-wildcard AOB pattern and a garbled shop block index no longer crash the tool. Full notes in the [url=#changelog]Changelog[/url].[/quote]
+[quote][b]Previously in v1.0.17[/b] — [b]two Portuguese variants.[/b] The single Portuguese pack is split into [b]Português (Brasil)[/b] and [b]Português (Portugal)[/b], so each reads naturally to its speakers, and a broken language pack now falls back to English cleanly instead of masking the error. Full notes in the [url=#changelog]Changelog[/url].[/quote]
 
-[b]Nothing is switched on when it starts.[/b] You tick what you want, every control explains itself on hover, options that cannot be used are greyed out, and the window remembers its size, its paths and every setting. Current version: [b]1.0.17[/b], last updated [b]2026-11-30[/b].
+[b]Nothing is switched on when it starts.[/b] You tick what you want, every control explains itself on hover, options that cannot be used are greyed out, and the window remembers its size, its paths and every setting. Current version: [b]1.1.0[/b], last updated [b]2026-12-03[/b].
 
 [code]
 Files and output
@@ -514,6 +514,8 @@ The tool is fully offline: it makes no network requests, downloads nothing, and 
 [/list]
 
 [heading]Changelog[/heading]
+
+[b]1.1.0[/b] — 2026-12-03 — [b]a lighter, simpler window and more presets.[/b] The window is now a clean two-pane layout: a section list with live counts on the left, one section at a time on the right, and a lighter, more vibrant palette. The dismissible start banner and the per-section bulk buttons are gone — presets are the way to switch things on — and the bottom bar shows how many switches are on. Eight focused presets join the set (Weapons only, Armour only, Spells only, Consumables only, Enemy HP only, Runes and HP, Flasks and starting items, Shop stock), for 25 in total.
 
 [b]1.0.17[/b] — 2026-11-30 — [b]two Portuguese variants.[/b] The single Portuguese pack is split into pt_br (Brazil) and pt_pt (Portugal), generated from one source with European usages (ficheiro, guardar, procurar, ecrã, eliminar, registo). A missing or broken language pack now falls back to English cleanly, and a genuine pack bug surfaces instead of being swallowed.
 
