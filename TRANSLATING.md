@@ -28,6 +28,8 @@ meaning and keep the shape: the same paragraph count, plain text, no added detai
 - Straight double quotes must balance within a pack; use the locale's quote style.
 - No CJK in a non-CJK pack; Japanese/Chinese must use `。` or `、`.
 - A tip must not be byte-identical to the English one.
+- Labels (`opt:*:label`) and phase names (`phase:*`) may contain newlines for soft wrapping; only
+  `opt:*:tip` is paragraph-checked (at least two blank-line-separated paragraphs).
 
 ## Workflow
 
@@ -38,8 +40,15 @@ python tools\check_packs.py --min-tip 120 --strict-structure   rem what the gate
 python tools\gate.py                                      rem the whole gate
 ```
 
+## Supported languages
+
+English is the source. Fourteen complete packs ship today: German, Spanish, French, Italian, Dutch,
+Polish, Portuguese (Brazil), Portuguese (Portugal), Swedish, Finnish, Russian, Japanese, Korean,
+Simplified Chinese (简体中文).
+
 ## Adding a language
 
 1. Copy `tools/lang_fr.py` to `tools/lang_<code>.py` and translate every value.
-2. Register it in `tools/i18n.py` (`LANGUAGES`) and in `tools/check_packs.py` (`LANGUAGES`).
+2. Register it in `tools/i18n.py` (`LANGUAGES`). `check_packs.py` reads that same list, so there is no
+   second place to edit.
 3. Run `python tools\gate.py` — it fails until the new pack is complete and in step.
