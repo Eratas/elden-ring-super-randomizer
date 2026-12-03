@@ -28,6 +28,7 @@ meaning and keep the shape: the same paragraph count, plain text, no added detai
 - Straight double quotes must balance within a pack; use the locale's quote style.
 - No CJK in a non-CJK pack; Japanese/Chinese must use `。` or `、`.
 - A tip must not be byte-identical to the English one.
+- Tips carry no markdown, emoji, arrows or reasoning bleed (`tools/lint_tips.py`).
 - Labels (`opt:*:label`) and phase names (`phase:*`) may contain newlines for soft wrapping; only
   `opt:*:tip` is paragraph-checked (at least two blank-line-separated paragraphs).
 
@@ -37,6 +38,7 @@ meaning and keep the shape: the same paragraph count, plain text, no added detai
 python tools\check_packs.py --en                          rem the full English source + a health check
 rem   ... translate the keys ...
 python tools\check_packs.py --min-tip 120 --strict-structure   rem what the gate runs
+python tools\lint_tips.py                                 rem style: no markdown, emoji or reasoning bleed
 python tools\gate.py                                      rem the whole gate
 ```
 

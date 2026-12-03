@@ -17,16 +17,16 @@ content problem, not a missing dev tool, so it never skips.
 """
 from __future__ import annotations
 
-import importlib
 import re
 import sys
+from collections.abc import Iterator
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
-import options  # noqa: E402
+import check_packs  # noqa: E402
 from tips import TIPS  # noqa: E402
 
 # Program machinery and reasoning bleed, checked against the English source only:
@@ -39,7 +39,7 @@ BANNED_EN = [
 BANNED_EN_RE = re.compile(
     r"\b(" + "|".join(re.escape(w) for w in BANNED_EN) + r")\b", re.IGNORECASE
 )
-FIRST_PERSON_RE = re.compile(r"\b(I|we)\b")
+FIRST_PERSON_RE = re.compile(r"\b(i|we)\b", re.IGNORECASE)
 
 # Formatting that a plain label must not carry, checked in every language.
 MARKDOWN_RE = re.compile(r"`|\||^[ \t]*[#>*+][ \t]", re.MULTILINE)
@@ -51,23 +51,11 @@ SYMBOL_RE = re.compile(
 
 
 def load_packs() -> dict[str, dict[str, str]]:
-    packs: dict[str, dict[str, str]] = {}
-    for path in sorted(HERE.glob("lang_*.py")):
-        code = path.stem[5:]
-        sys.modules.pop(f"lang_{code}", None)
-        try:
-            module = importlib.import_module(f"lang_{code}")
-        except Exception as error:  # a broken pack is check_packs' job; note and skip here
-            print(f"{code}: import failed - {type(error).__name__}: {error}")
-            continue
-        table = getattr(module, "T", None)
-        if isinstance(table, dict):
-            packs[code] = table
-    importlib.invalidate_caches()
-    return packs
+    # Reuse the pack loader so the style lint and the pack gate agree on what a pack is.
+    return check_packs.load_packs()
 
 
-def tip_items(packs: dict[str, dict[str, str]]):
+def tip_items(packs: dict[str, dict[str, str]]) -> Iterator[tuple[str, dict[str, str]]]:
     yield "en", {f"opt:{k}:tip": v for k, v in TIPS.items()}
     for code, table in packs.items():
         yield code, table
