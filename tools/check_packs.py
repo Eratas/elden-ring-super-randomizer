@@ -140,11 +140,11 @@ def load_packs() -> dict[str, dict[str, str]]:
         try:
             module = importlib.import_module(f"lang_{code}")
         except Exception as error:
-            print(f"{code}: IMPORT FAILED - {type(error).__name__}: {error}")
+            print(f"{code}: IMPORT FAILED - {type(error).__name__}: {error}", file=sys.stderr)
             continue
         table = getattr(module, "T", None)
         if not isinstance(table, dict):
-            print(f"{code}: no dict T in {path.name}")
+            print(f"{code}: no dict T in {path.name}", file=sys.stderr)
             continue
         packs[code] = table
     importlib.invalidate_caches()

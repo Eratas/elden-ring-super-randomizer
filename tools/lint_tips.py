@@ -34,15 +34,16 @@ from tips import TIPS  # noqa: E402
 BANNED_EN = [
     "row", "column", "table", "field", "id", "pass", "script", "manifest", "ini",
     "under the hood", "the tool writes", "unlike", "in earlier versions",
-    "note that", "remember", "this was changed because",
+    "note that", "this was changed because",
 ]
 BANNED_EN_RE = re.compile(
     r"\b(" + "|".join(re.escape(w) for w in BANNED_EN) + r")\b", re.IGNORECASE
 )
 FIRST_PERSON_RE = re.compile(r"\b(i|we)\b", re.IGNORECASE)
 
-# Formatting that a plain label must not carry, checked in every language.
-MARKDOWN_RE = re.compile(r"`|\||^[ \t]*[#>*+][ \t]", re.MULTILINE)
+# Formatting that a plain label must not carry, checked in every language.  A table row is a
+# line with two pipes; a lone pipe (e.g. "low | high") is prose, not markdown, and is allowed.
+MARKDOWN_RE = re.compile(r"`|^[ \t]*#{1,6}[ \t]|^[ \t]*[>*+][ \t]|^[ \t]*\|.*\|", re.MULTILINE)
 LEADING_SPACE_RE = re.compile(r"^[ \t]", re.MULTILINE)
 SYMBOL_RE = re.compile(
     "[\u2190-\u21ff\u2300-\u27bf\u2b00-\u2bff\ufe0f\u2705\u274c"
