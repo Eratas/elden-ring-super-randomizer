@@ -138,6 +138,7 @@ def render(markdown: str, strict: bool = False) -> str:
     """
     code_open, code_close = (STRICT_CODE_OPEN, STRICT_CODE_CLOSE) if strict else (CODE_OPEN, CODE_CLOSE)
     lines = markdown.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    lines = [ln for ln in lines if not BADGE_RE.match(ln)]
     out: list[str] = []
     i, n = 0, len(lines)
 
@@ -264,6 +265,10 @@ def bracket_tokens(text: str, strict: bool = False) -> list[str]:
 
 
 STRAY_MARKERS = (("**", "bold"), ("`", "backtick"), ("](", "link"), ("##", "heading"))
+
+# A line that is only a GitHub badge ([![alt](svg)](url)).  Badges are meaningless on Nexus and the
+# nested link breaks the Markdown->BBCode pass, so render() drops them.
+BADGE_RE = re.compile(r"^[ \t]*\[!\[[^\]]*\]\([^)]*\)\]\([^)]*\)[ \t]*$")
 
 
 def problems(text: str, strict: bool = False) -> list[str]:

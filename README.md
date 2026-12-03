@@ -1,5 +1,7 @@
 # Elden Ring Super Randomizer
 
+[![static analysis](https://github.com/Eratas/elden-ring-super-randomizer/actions/workflows/static-analysis.yml/badge.svg)](https://github.com/Eratas/elden-ring-super-randomizer/actions/workflows/static-analysis.yml)
+
 A window and a command line tool for **`regulation.bin`** — the single parameter file that holds every
 item, weapon, spell, enemy drop, shop price, buff duration and flask location in Elden Ring. It rewrites
 that file into a new mod folder, with a plain-text report of every change.
@@ -20,7 +22,7 @@ can stack this on top of them.
 > broken language pack now falls back to English cleanly instead of masking the error.
 
 > **Previously in v1.0.16** — **fully translated and hardened.** Every window and dialog string, the
-> Loot simulator included, is now translated in all 13 languages, and `check_packs.py --en` prints the
+> Loot simulator included, is now translated in all 14 languages, and `check_packs.py --en` prints the
 > English source and verifies it is healthy before a translator starts.
 
 **Nothing is switched on when it starts.** You tick what you want, every control explains itself on
@@ -747,7 +749,7 @@ guardar, procurar, ecrã, eliminar, registo). A missing or broken language pack 
 English cleanly, and a genuine pack bug surfaces instead of being swallowed.
 
 **1.0.16** — 2026-11-30 — **fully translated and hardened.** All window and dialog strings, the Loot
-simulator included, are translated in the 13 packs, and `check_packs.py --en` reports the English source
+simulator included, are translated in the 14 packs, and `check_packs.py --en` reports the English source
 and verifies it is healthy before translating. The longest option tips and the window tooltips were
 tightened without dropping facts. Robustness: `load_names` skips a malformed id line, `discover` skips an
 unreadable root, `verify_aobs` raises a clear error on an all-wildcard pattern, `backup` pid-suffixes its
@@ -774,7 +776,7 @@ guaranteed, one-time and key-item drops stay untouched.
 
 The English hover text was audited against the code: 22 tooltips were rewritten, the missing
 `goods_name_gaps` tip was added, and the pack gate now requires a real English tip with two paragraphs
-for every option — 108 of 108 are covered. The new option labels were added to all 13 language packs;
+for every option — 108 of 108 are covered. The new option labels were added to all 14 language packs;
 a full prose translation refresh is still pending. `DEVELOPMENT.md` documents how the three optional
 DLLs coexist, and both Nexus descriptions were regenerated. The local gate passes with 20,436 logic and
 325 synthetic checks; in-game behaviour of the DLL hooks and the longer drop lots remains unverified.
@@ -788,14 +790,14 @@ dead constants in `install_runtime.py` and `pack_release.py` removed.
 **1.0.13** — 2026-11-24 — **periodic shops DLL (staged).** `--random-shop-stock` writes
 `shops_periodic.txt` (bind + pools + shop slots). The optional `mods/shops-periodic/` DLL parses it,
 runs a 15-minute tick from `shops_periodic.ini`, and installs via `--install-runtime --kind
-shops_periodic` or the GUI's **Install shops DLL** button; 4 new UI keys are translated in all 13
+shops_periodic` or the GUI's **Install shops DLL** button; 4 new UI keys are translated in all 14
 packs. The in-memory `ShopLineupParam` write is deliberately gated behind an AOB probe and stays
 inert until a play session verifies it — see DEVELOPMENT.md. No in-game behaviour is claimed.
 
 **1.0.12** — 2026-11-24 — **bigger shops.** New `--shop-stock-target N` (default 40) sets how many slots
 a filled-up small general shop gets; five of the vanilla small shops (3/1/8/3/8 slots) rise to the
 target when the pools allow it. `--shop-stock-target 0` or negative turns the fill off. The tip ships
-in all 13 languages; the argv fuzz round-trips the value.
+in all 14 languages; the argv fuzz round-trips the value.
 
 **1.0.11** — 2026-11-24 — **docs consolidation.** One README: the stale copy in `dist/` and the
 two native-mod specs under `mods/` are removed, and their unique technical content (the loot roll,
@@ -804,7 +806,7 @@ the `E8` call-site hook, the post-update AOB check, and the optional FP-regen mo
 this file; no behaviour changed.
 
 **1.0.10** — 2026-11-24 — **polish.** Reset reads pair defaults from the option table, so the
-stamina multiplier goes back to 0.8–1.2; its tip now states that in all 13 languages.
+stamina multiplier goes back to 0.8–1.2; its tip now states that in all 14 languages.
 `gui.py --self-test-headless` skips the modal message box and writes the result file with a
 proper exit code for scripted runs. `goods_gaps.txt` again contains the name warnings rather than the
 Ash-of-War report.
@@ -826,7 +828,7 @@ nothing, one item or several, and `0` is the only way to ask for a guaranteed it
 `--random-loot-levels` and the four "move to another enemy" passes now share one **Loot and upgrade
 levels** section, the remaining section is **Enemies: health and runes**, and *Move armor sets as a set*
 sits under its parent. **Every tooltip was rewritten** as at most three plain paragraphs of facts plus
-an example, with no references to earlier builds of the tool; the 13 language packs carry the new drop
+an example, with no references to earlier builds of the tool; the 14 language packs carry the new drop
 and size-limit tips. `--enemy-drop-chance` defaults to 25 and the drop presets were rebalanced for the
 new model.
 
@@ -841,7 +843,7 @@ general shops to 40 rows; enemy drops use weighted categories (the model was cha
 rolls in 1.0.7), dedupe each lot and sanitize rare draws; the backup copies the text archives it replaces
 (and auto-detects them under `<input>/msg/*/item_dlc02.msgbnd.dcx`); missing affinity names fall back to
 Paramdex names and canonical English affixes instead of `?WeaponItem? +5`; and every option label and
-tip was revised in all 13 language packs.
+tip was revised in all 14 language packs.
 
 **1.0.5** — 2026-11-22 — the weapon effects moved into a section of their own with unambiguous names
 (Shuffle on-hit effects, Shuffle holder effects, Roll statuses on hit) and gained a fourth, Random

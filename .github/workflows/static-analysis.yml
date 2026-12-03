@@ -3,19 +3,29 @@ name: static analysis
 on:
   push:
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: static-analysis-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-python@v5
         with:
           python-version-file: .python-version
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
 
       - name: Install dependencies
         run: |
@@ -24,6 +34,15 @@ jobs:
 
       - name: Lint (ruff)
         run: ruff check tools/
+
+      - name: actionlint (workflows)
+        run: docker run --rm -v "${{ github.workspace }}:/repo" --workdir /repo rhysd/actionlint:latest -color
+
+      - name: shellcheck (shell scripts)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y shellcheck
+          shellcheck -S error *.sh
 
       - name: Gate (packs, logic, phases, tips style, ruff)
         run: python tools/gate.py
