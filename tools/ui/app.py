@@ -531,7 +531,7 @@ class App:
             self._build_page_header(page, key, title)
             body = ttk.Frame(page, style="TFrame")
             body.columnconfigure(1, weight=1)
-            body.pack(fill="x", padx=(PAD, PAD), pady=(4, 8))
+            body.pack(fill="x", padx=(PAD, PAD), pady=(2, 2))
             pg = _Page(body)
             self.pages[key] = page
             self._page_objs[key] = pg
@@ -542,7 +542,7 @@ class App:
                     self._row_widgets[o.key] = body.grid_slaves(row=before)
 
         self.hint = ttk.Label(self.content.body, style="Warn.TLabel", text="", wraplength=780, justify="left")
-        self.hint.pack(fill="x", padx=(PAD, PAD), pady=(2, 8))
+        self.hint.pack(fill="x", padx=(PAD, PAD), pady=(0, 2))
         self._update_hints()
         self._add_preset_tools()
 
@@ -552,7 +552,7 @@ class App:
         nav.pack(side="left", fill="y")
         nav.pack_propagate(False)
         findwrap = ttk.Frame(nav, style="Bar.TFrame")
-        findwrap.pack(fill="x", padx=(10, 10), pady=(10, 4))
+        findwrap.pack(fill="x", padx=(10, 10), pady=(8, 2))
         self.filter_var = tk.StringVar(value="")
         find_entry = ttk.Entry(findwrap, textvariable=self.filter_var)
         find_entry.pack(fill="x")
@@ -561,7 +561,7 @@ class App:
                                                        "Clear the box to show everything again."))
         self.root.bind("<Control-f>", lambda _event: find_entry.focus_set())
         self.filter_count = ttk.Label(findwrap, text="", style="Muted.TLabel")
-        self.filter_count.pack(anchor="w", pady=(4, 0))
+        self.filter_count.pack(anchor="w", pady=(2, 0))
         self._nav_counts: dict[str, tk.StringVar] = {}
         # A plain frame, not a ScrollFrame: a second ScrollFrame on the same toplevel unbinds the
         # first one's wheel handler, which would leave this list unscrollable.  Twelve rows fit the
@@ -582,13 +582,13 @@ class App:
     def _build_page_header(self, page: ttk.Frame, key: str, title: str) -> None:
         """Title, one line of explanation, and the per-section bulk buttons."""
         head = ttk.Frame(page, style="TFrame")
-        head.pack(fill="x", padx=(PAD, PAD), pady=(10, 0))
+        head.pack(fill="x", padx=(PAD, PAD), pady=(6, 0))
         ttk.Label(head, text=self.t(f"ui:sec:{key}", title), style="Title.TLabel").pack(anchor="w")
         tip = self.t(f"ui:sec_tip:{key}", SECTION_TIPS.get(key, ""))
         if tip:
             ttk.Label(head, text=tip, style="Muted.TLabel", wraplength=760, justify="left").pack(
                 anchor="w", pady=(2, 0))
-        ttk.Separator(head, orient="horizontal").pack(fill="x", pady=(8, 0))
+        ttk.Separator(head, orient="horizontal").pack(fill="x", pady=(6, 0))
 
     def _show_section(self, key: str, apply_filter: bool = True) -> None:
         """Pack the chosen page into the right pane and mark its nav row active."""
@@ -1283,8 +1283,7 @@ class App:
             parts.append("Armour stat variants are selected but the count is blank: enter 1 to 8 in "
                          "'Extra stat variants per armour piece' or those stats will be ignored.")
         if v.get("compression_level") == "max":
-            parts.append("Maximum effort is on: a full run takes about 1 to 4 minutes. The window stays "
-                         "responsive and shows which pass it is in.")
+            parts.append("Maximum effort: about 1 to 4 minutes.")
         latest = version.read_latest()
         if latest and version.is_newer(latest, version.__version__):
             parts.append(f"update available: v{latest} (you have v{version.__version__})")

@@ -124,6 +124,12 @@ REQ_BANDS = {
     "tight": ((0.85, 1.15), (1, 4), 4, 1.40, 0.10),
     "normal": ((0.70, 1.45), (1, 9), 8, 1.80, 0.25),
     "wild": ((0.50, 2.00), (1, 18), 12, 2.50, 0.45),
+    # Polarized: the weapon keeps its own requirements but they are pushed to the extremes, so a
+    # STR/DEX weapon becomes very STR or very DEX instead of a balanced spread.  No new attributes.
+    "polarized": ((0.90, 1.10), (1, 4), 4, 1.40, 0.00),
+    # Low: requirements are pulled down hard so a fresh character can wield almost anything it
+    # finds.  The weapon keeps its own attributes, each at a fraction of its vanilla value.
+    "low": ((0.25, 0.55), (1, 3), 3, 0.60, 0.00),
 }
 # A drawn requirement usually starts from the weapon's own vanilla proper* value, multiplied by the
 # mode's band, and may instead use a vanilla value of that attribute from another weapon.  Spells draw
@@ -165,10 +171,26 @@ def draw_requirements(rng: random.Random, vanilla: list[int], scaling: list[floa
         chosen.add(rng.choice(present))          # always keep one of the weapon's own requirements
         if rng.random() < 0.55:
             chosen.add(rng.choice(present))      # a second one, when the weapon had several
-    if rng.random() < band[4]:
+    if mode not in ("polarized", "low") and rng.random() < band[4]:
         chosen.add(rng.choice(range(len(STATS))))  # small chance of a wholly new requirement
     if len(chosen) > 4:
         chosen = set(rng.sample(sorted(chosen), 4))
+
+    # Polarized keeps only the weapon's own attributes (no new ones) and pushes each to an extreme:
+    # the strongest scaling attribute takes almost the whole budget, the rest are kept minimal.
+    if mode == "polarized" and present:
+        chosen = set(present)
+        top = max(present, key=lambda i: scaling[i])
+        vanilla_total = sum(vanilla)
+        cap = min(REQ_MAX, max(band[2], round(vanilla_total * band[3]))) if vanilla_total else band[2]
+        out: dict[str, int] = {STATS[top]: max(1, min(REQ_MAX, int(round(vanilla[top] * 1.10))))}
+        for i in present:
+            if i == top:
+                continue
+            out[STATS[i]] = max(1, int(round(vanilla[i] * 0.90)))
+        if sum(out.values()) > cap:
+            out = cap_total(out, cap)
+        return out
 
     vanilla_total = sum(vanilla)
     cap = min(REQ_MAX, max(band[2], round(vanilla_total * band[3]))) if vanilla_total else band[2]
