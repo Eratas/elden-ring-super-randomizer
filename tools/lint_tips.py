@@ -11,12 +11,15 @@ This closes the style half of TOOLTIPS.md that a machine can see:
     mark, an emoji, or a leading space or tab.
 
     python tools/lint_tips.py
+    python tools/lint_tips.py --json      machine-readable report for CI
 
 Exit code 0 when clean, 1 when a tip breaks a rule.  A failure here is a real
 content problem, not a missing dev tool, so it never skips.
 """
 from __future__ import annotations
 
+import argparse
+import json
 import re
 import sys
 from collections.abc import Iterator
@@ -62,30 +65,47 @@ def tip_items(packs: dict[str, dict[str, str]]) -> Iterator[tuple[str, dict[str,
         yield code, table
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Style lint for option tooltips.")
+    parser.add_argument("--json", action="store_true",
+                        help="emit machine-readable JSON to stdout instead of the text report")
+    args = parser.parse_args(argv)
+
     packs = load_packs()
-    problems: list[str] = []
+    problems: list[dict[str, str]] = []
     for code, table in tip_items(packs):
         for key, value in table.items():
             if not (key.startswith("opt:") and key.endswith(":tip")):
                 continue
             if code == "en":
                 for word in BANNED_EN_RE.findall(value):
-                    problems.append(f"{code}: {key}: program/reasoning term {word!r}")
+                    problems.append({"code": code, "key": key, "rule": "program/reasoning term",
+                                     "detail": word})
                 if FIRST_PERSON_RE.search(value):
-                    problems.append(f"{code}: {key}: first person (I/we)")
-            if MARKDOWN_RE.search(value):
-                problems.append(f"{code}: {key}: markdown syntax")
+                    problems.append({"code": code, "key": key, "rule": "first person",
+                                     "detail": "I/we"})
+            md = MARKDOWN_RE.search(value)
+            if md:
+                problems.append({"code": code, "key": key, "rule": "markdown syntax",
+                                 "detail": md.group(0)})
             if LEADING_SPACE_RE.search(value):
-                problems.append(f"{code}: {key}: leading space or tab")
+                problems.append({"code": code, "key": key, "rule": "leading space or tab",
+                                 "detail": ""})
             symbol = SYMBOL_RE.search(value)
             if symbol:
-                problems.append(f"{code}: {key}: arrow/symbol/emoji {symbol.group(0)!r}")
+                problems.append({"code": code, "key": key, "rule": "arrow/symbol/emoji",
+                                 "detail": symbol.group(0)})
+
+    if args.json:
+        print(json.dumps({"ok": not problems, "count": len(problems), "problems": problems},
+                         ensure_ascii=False, indent=2))
+        return 1 if problems else 0
 
     if problems:
         print(f"TIPS LINT FAIL - {len(problems)} problem(s)")
-        for problem in problems:
-            print(f"  - {problem}")
+        for p in problems:
+            detail = f" {p['detail']!r}" if p["detail"] else ""
+            print(f"  - {p['code']}: {p['key']}: {p['rule']}{detail}")
         return 1
     print("TIPS LINT PASS - no reasoning bleed, jargon, markdown or emoji in tips")
     return 0
