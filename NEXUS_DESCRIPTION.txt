@@ -6,7 +6,9 @@ Written for game version [b]1.17.1[/b] (Shadow of the Erdtree included) and the 
 
 [quote][b]What's new in v1.1.0[/b] — [b]a lighter, simpler window and more presets.[/b] A clean two-pane layout (a section list with live counts, one section at a time), a lighter and more vibrant palette, and eight new focused presets (25 in total). The start banner and the per-section bulk buttons are gone — presets are the way to switch things on. Full notes in the [url=#changelog]Changelog[/url].[/quote]
 
-[quote][b]Previously in v1.0.17[/b] — [b]two Portuguese variants.[/b] The single Portuguese pack is split into [b]Português (Brasil)[/b] and [b]Português (Portugal)[/b], so each reads naturally to its speakers, and a broken language pack now falls back to English cleanly instead of masking the error. Full notes in the [url=#changelog]Changelog[/url].[/quote]
+[quote][b]Previously in v1.0.17[/b] — [b]two Portuguese variants.[/b] The single Portuguese pack is split into [b]Português (Brasil)[/b] and [b]Português (Portugal)[/b], so each reads naturally to its speakers, and a broken language pack now falls back to English cleanly instead of masking the error.[/quote]
+
+[quote][b]Previously in v1.0.16[/b] — [b]fully translated and hardened.[/b] Every window and dialog string, the Loot simulator included, is now translated in all 13 languages, and check_packs.py --en prints the English source and verifies it is healthy before a translator starts.[/quote]
 
 [b]Nothing is switched on when it starts.[/b] You tick what you want, every control explains itself on hover, options that cannot be used are greyed out, and the window remembers its size, its paths and every setting. Current version: [b]1.1.0[/b], last updated [b]2026-12-03[/b].
 
@@ -556,6 +558,8 @@ The English hover text was audited against the code: 22 tooltips were rewritten,
 [heading]Development[/heading]
 
 Source layout, the option table, the gate and the checks that keep it honest: see [url=DEVELOPMENT.md]DEVELOPMENT.md[/url]. It also carries the native-mod internals — the loot roll and hook, the post-update AOB check, and the optional FP-regen mod — so this stays a single README.
+
+Every option tooltip is written to the pattern in [url=TOOLTIPS.md]TOOLTIPS.md[/url]: what it does, what you see in game, and the risk — plain text, no implementation detail.
 
 The short version:
 

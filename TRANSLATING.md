@@ -16,6 +16,9 @@ must define **every** key the reference pack defines.
 | `phase:<name>` | a phase name in the progress bar | `tools/phases.py` |
 | `ui:tok:<value>` | enum display labels (comboboxes) | left English on purpose — the translated tips keep the English mode names, so translating these would desync |
 
+Every English `opt:*:tip` is written to the pattern in [TOOLTIPS.md](TOOLTIPS.md). Translate the
+meaning and keep the shape: the same paragraph count, plain text, no added detail.
+
 ## Rules a pack must satisfy (the gate enforces them)
 
 - Same key set as the reference pack; no empty values.

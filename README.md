@@ -872,6 +872,9 @@ Source layout, the option table, the gate and the checks that keep it honest: se
 [DEVELOPMENT.md](DEVELOPMENT.md). It also carries the native-mod internals — the loot roll and hook,
 the post-update AOB check, and the optional FP-regen mod — so this stays a single README.
 
+Every option tooltip is written to the pattern in [TOOLTIPS.md](TOOLTIPS.md): what it does, what you
+see in game, and the risk — plain text, no implementation detail.
+
 The short version:
 
 ```bat
