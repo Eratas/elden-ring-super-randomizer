@@ -9,6 +9,7 @@ These assert the pack *contract*, not the prose:
   * every enum option's English tip names each of its choices,                           #18
   * labels/phases may span lines, but a one-paragraph tip is still rejected,        #22
   * `ui:sec_tip:*` and `dlg:*` values may also span lines,                          #22
+  * a valid two-paragraph tip still passes (positive control),                       #22
 
 check_packs.py enforces the same rules for the gate; this module is the unit-test entry point
 (so a failing assertion names the exact broken key).  Run:  python tools/test_packs.py
@@ -75,6 +76,14 @@ def structure_regression_problems() -> list[str]:
     probs, _ = check_packs.check_pack(code, single, reference, min_tip, min_tip_cjk)
     if not any("paragraph" in p for p in probs):
         problems.append("one-paragraph tip was not flagged")
+
+    two = dict(base)
+    two[tip_key] = ("First paragraph with enough words to comfortably clear the one hundred twenty "
+                    "character threshold.\n\nSecond paragraph with distinct content that also clears "
+                    "the length bar without any trouble at all.")
+    probs, _ = check_packs.check_pack(code, two, reference, min_tip, min_tip_cjk)
+    if any("paragraph" in p for p in probs):
+        problems.append("valid two-paragraph tip was flagged")
     return problems
 
 
