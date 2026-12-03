@@ -7,6 +7,7 @@ These assert the pack *contract*, not the prose:
   * every pack has the same key set, and the same `{placeholder}` names for each key,    #20
   * every tip is >= 2 non-empty, non-repeated paragraphs,                                 #21
   * every enum option's English tip names each of its choices,                           #18
+  * labels/phases may span lines, but a one-paragraph tip is still rejected,        #22
 
 check_packs.py enforces the same rules for the gate; this module is the unit-test entry point
 (so a failing assertion names the exact broken key).  Run:  python tools/test_packs.py
@@ -30,6 +31,46 @@ def option_keys() -> set[str]:
         keys.add(f"opt:{o.key}:label")
         keys.add(f"opt:{o.key}:tip")
     return keys
+
+
+def structure_regression_problems() -> list[str]:
+    """#22: lock the structure rule — labels/phases may span lines, tips may not.
+
+    A multi-line label and a multi-line phase name must pass `check_pack`, while a tip
+    reduced to a single paragraph must still be flagged.  This guards both directions: a
+    future check that rejects newlines in labels, and any loosening of the tip paragraph rule.
+    Latin suffixes are used so the assertion holds for a non-CJK reference pack too.
+    """
+    packs = check_packs.load_packs()
+    if not packs:
+        return ["no packs to test"]
+    import phases
+
+    reference: set[str] = set()
+    for table in packs.values():
+        reference |= set(table)
+    code = next(iter(packs))
+    base = packs[code]
+    min_tip = 120
+    min_tip_cjk = 48 if code in check_packs.DENSE_SCRIPTS else min_tip
+    label_key = next(k for k in base if k.endswith(":label"))
+    phase_key = "phase:" + phases.PHASES[0]
+    tip_key = next(k for k in base if k.endswith(":tip"))
+    problems: list[str] = []
+
+    multiline = dict(base)
+    multiline[label_key] = multiline[label_key] + "\nsecond line"
+    multiline[phase_key] = multiline[phase_key] + "\nphase two"
+    probs, _ = check_packs.check_pack(code, multiline, reference, min_tip, min_tip_cjk)
+    if probs:
+        problems.append(f"multi-line label/phase rejected: {probs[:3]}")
+
+    single = dict(base)
+    single[tip_key] = "Only one paragraph with no blank line."
+    probs, _ = check_packs.check_pack(code, single, reference, min_tip, min_tip_cjk)
+    if not any("paragraph" in p for p in probs):
+        problems.append("one-paragraph tip was not flagged")
+    return problems
 
 
 def main() -> int:
@@ -64,6 +105,9 @@ def main() -> int:
 
     # #18: English choices named
     problems += check_packs.choices_problems(packs)
+
+    # #22: multi-line labels/phases accepted, single-paragraph tips rejected
+    problems += structure_regression_problems()
 
     if problems:
         print(f"FAIL - {len(problems)} problem(s)")
