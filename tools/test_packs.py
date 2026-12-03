@@ -8,6 +8,7 @@ These assert the pack *contract*, not the prose:
   * every tip is >= 2 non-empty, non-repeated paragraphs,                                 #21
   * every enum option's English tip names each of its choices,                           #18
   * labels/phases may span lines, but a one-paragraph tip is still rejected,        #22
+  * `ui:sec_tip:*` and `dlg:*` values may also span lines,                          #22
 
 check_packs.py enforces the same rules for the gate; this module is the unit-test entry point
 (so a failing assertion names the exact broken key).  Run:  python tools/test_packs.py
@@ -61,9 +62,13 @@ def structure_regression_problems() -> list[str]:
     multiline = dict(base)
     multiline[label_key] = multiline[label_key] + "\nsecond line"
     multiline[phase_key] = multiline[phase_key] + "\nphase two"
+    for prefix in ("ui:sec_tip:", "dlg:"):
+        key = next((k for k in base if k.startswith(prefix)), None)
+        if key:
+            multiline[key] = multiline[key] + "\nsecond line"
     probs, _ = check_packs.check_pack(code, multiline, reference, min_tip, min_tip_cjk)
     if probs:
-        problems.append(f"multi-line label/phase rejected: {probs[:3]}")
+        problems.append(f"multi-line label/phase/sec_tip/dlg rejected: {probs[:3]}")
 
     single = dict(base)
     single[tip_key] = "Only one paragraph with no blank line."
