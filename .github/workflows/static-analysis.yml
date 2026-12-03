@@ -1,0 +1,38 @@
+name: static analysis
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt -r requirements-dev.txt
+
+      - name: Gate (packs, logic, phases, tips style, ruff)
+        run: python tools/gate.py
+
+      - name: Tips style lint (JSON)
+        run: |
+          set -o pipefail
+          python tools/lint_tips.py --json | tee tips-lint.json
+
+      - name: Upload tips lint report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tips-lint-report
+          path: tips-lint.json

@@ -1,0 +1,4 @@
+# Runtime dependencies for the randomizer.
+# (Development-only linting lives in requirements-dev.txt.)
+cryptography>=44.0
+zstandard>=0.23.0
