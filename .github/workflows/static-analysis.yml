@@ -14,7 +14,11 @@ concurrency:
 
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -36,9 +40,11 @@ jobs:
         run: ruff check tools/
 
       - name: actionlint (workflows)
+        if: runner.os == 'Linux'
         run: docker run --rm -v "${{ github.workspace }}:/repo" --workdir /repo rhysd/actionlint:latest -color
 
       - name: shellcheck (shell scripts)
+        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y shellcheck
@@ -48,6 +54,7 @@ jobs:
         run: python tools/gate.py
 
       - name: Tips style lint (JSON)
+        shell: bash
         run: |
           set -o pipefail
           python tools/lint_tips.py --json | tee tips-lint.json
@@ -56,5 +63,5 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: tips-lint-report
+          name: tips-lint-report-${{ matrix.os }}
           path: tips-lint.json
