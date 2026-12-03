@@ -13,7 +13,8 @@ Runs, in order, and stops at the first failure:
   6. test_logic.py                                     (pure helpers + binary round-trips: no game file needed),
   7. test_passes_synthetic.py                         (weapons/gems/gear/spells/goods/shops/enemy-drops
                                                         passes on a built regulation),
-  8. lint.py                                           (ruff: names, imports, modern syntax and likely bugs; skipped if no ruff).
+  8. lint_tips.py                                   (tip style: no reasoning bleed, jargon or markdown),
+   9. lint.py                                           (ruff: names, imports, modern syntax and likely bugs; skipped if no ruff).
 
 Exit code 0 when all pass, 1 otherwise.  This is the local gate; CI runs the same steps.
 """
@@ -49,6 +50,7 @@ def main() -> int:
         ("nexus description", [py, str(HERE / "md2nexus.py"), "--check"]),
         ("logic tests", [py, str(HERE / "test_logic.py")]),
         ("passes synthetic", [py, str(HERE / "test_passes_synthetic.py")]),
+        ("tips style", [py, str(HERE / "lint_tips.py")]),
         ("lint (ruff)", [py, str(HERE / "lint.py")]),
     ]
     for label, argv in steps:
