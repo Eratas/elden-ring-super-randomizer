@@ -696,6 +696,16 @@ TIPS: dict[str, str] = {
         "weight. Risk: wide ranges produce unusual pieces. Requires Different stats on every "
         "pickup and the loot-variants DLL."
     ),
+    "armor_effects": (
+        "Lets armour carry a weak effect, like a talisman but much milder.\n\n"
+        "When Extra stat variants per armour piece is set, each piece may roll one weak buff while "
+        "it is worn, such as a little more stamina recovery or a small resistance. The effect is "
+        "drawn from real, low-strength buffs, so armour never grants a full talisman's power and "
+        "never inflicts a status.\n\n"
+        "Example: a chest piece that also gives a trickle of stamina recovery. Risk: a piece can "
+        "roll an effect that does not match its look. Requires Different stats on every pickup and "
+        "the loot-variants DLL."
+    ),
     "rarity_labels": (
         "Adds a coloured rarity tag to weapon and armour names.\n\n"
         "Seven tiers are used, from Common through Masterwork, Rare, Epic, Legendary and Mythic to "

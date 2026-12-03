@@ -391,6 +391,30 @@ def run() -> None:
     check(any(str(next(iter(av.variants.values()))[0]) in ln for ln in vlines),
           "armour variants: the manifest does not list a cloned id")
 
+    # --- armour weak effects: opt-in, one resident slot filled, the rest left at -1 ---
+    reg3 = build()
+    AP3 = reg3.param("EquipParamProtector", erreg.load_paramdef(Path("tools/paramdef/EquipParamProtector.xml")))
+    # build() already made a SpEffectParam table; give one existing row a positive rate so the
+    # weak-effect pool has a candidate.
+    se = reg3.param("SpEffectParam", erreg.load_paramdef(Path("tools/paramdef/SpEffect.xml")))
+    se.set(se.by_id[6400], "maxStaminaRate", 1.1)
+    avx = armor_variants.ArmorVariants(reg3, random.Random(11), count=2,
+                                       groups=("weight", "effects"), effects=True)
+    check(len(avx._effect_pool) >= 1, "armour effects: the weak-effect pool is empty")
+    for ids in avx.variants.values():
+        for clone_id in ids:
+            clone = AP3.by_id[clone_id]
+            first = AP3.get(clone, "residentSpEffectId")
+            check(first in avx._effect_pool,
+                  f"armour effects: clone {clone_id} has no weak resident effect")
+            check(AP3.get(clone, "residentSpEffectId2") == -1
+                  and AP3.get(clone, "residentSpEffectId3") == -1,
+                  f"armour effects: clone {clone_id} stacks more than one effect")
+    # Opt-in: without effects=True no clone may carry a resident effect.
+    avr = armor_variants.ArmorVariants(build(), random.Random(11), count=1,
+                                       groups=("weight", "effects"), effects=False)
+    check(not avr._effect_pool, "armour effects: the pool is built without the opt-in")
+
     # --- rarity labels: the two name tables share ids, so their rarity maps must stay separate ---
     fresh = build()
     labels = rarity_labels.RarityLabels(fresh)

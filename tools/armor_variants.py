@@ -28,22 +28,81 @@ STAT_GROUPS: dict[str, tuple[str, ...]] = {
                    "resistFreeze", "resistSleep", "resistMadness"),
     "poise": ("saDurability", "toughnessCorrectRate"),
     "weight": ("weight",),
+    # Opt-in: the three resident SpEffect slots the game applies while the piece is worn.  The pool
+    # below is filtered to weak, non-stacking buffs so an armour piece stays far below a talisman.
+    "effects": ("residentSpEffectId", "residentSpEffectId2", "residentSpEffectId3"),
 }
 MAX_VARIANTS = 8
+
+# The three resident effect slots, in the order the game reads them.
+EFFECT_FIELDS: tuple[str, ...] = STAT_GROUPS["effects"]
+
+# Substrings that mark an SpEffect as a magnitude buff (stamina/HP/FP regen, resistances, small
+# stat boosts) rather than a status, a debuff or a one-off proc.  A candidate must also carry a
+# positive *Rate, which keeps zero-strength placeholders and "Poison (0)" style rows out.
+WEAK_EFFECT_HINTS: tuple[str, ...] = (
+    "stamina", "regen", "recovery", "resistance", "resist", "boost", "increase",
+    "enhance", "vitality", "endurance", "attunement", "protection", "guard",
+)
 
 
 class ArmorVariants:
     def __init__(self, reg: erreg.Regulation, rng: random.Random, count: int = 0,
-                 groups: tuple[str, ...] | list[str] = ("negation", "resistance")) -> None:
+                 groups: tuple[str, ...] | list[str] = ("negation", "resistance"),
+                 effects: bool = False) -> None:
+        self.reg = reg
         self.P = reg.param("EquipParamProtector",
                            erreg.load_paramdef(HERE / "paramdef" / "EquipParamProtector.xml"))
         self.count = max(0, min(MAX_VARIANTS, int(count)))
-        self.groups = tuple(g for g in STAT_GROUPS if not groups or g in groups)
+        # The effects group is opt-in: it only joins the field set when the toggle is on, so a plain
+        # variant run never touches the resident slots.
+        self.effects = bool(effects)
+        self.groups = tuple(g for g in STAT_GROUPS
+                            if (not groups or g in groups) and (g != "effects" or self.effects))
+        self.effects = self.effects and "effects" in self.groups
         self.fields = tuple(f for group in self.groups for f in STAT_GROUPS[group])
         self.variants: dict[int, tuple[int, ...]] = {}
         self.names: dict[int, tuple[int, str]] = {}   # clone id -> (base id, name for ProtectorName.fmg)
+        self._effect_pool: list[int] = []
         if self.count:
+            if self.effects:
+                self._effect_pool = self._build_effect_pool()
             self._build(rng)
+
+    def _build_effect_pool(self) -> list[int]:
+        """Real SpEffect ids that read as weak, non-stacking buffs.
+
+        A candidate must have a positive *Rate and a name that reads as a buff (stamina/HP/FP
+        regen, a resistance, a small stat boost).  Status effects, debuffs and zero-strength rows
+        are left out, so armour never inflicts a status or a "Poison (0)" style placeholder.
+        """
+        try:
+            table = self.reg.param("SpEffectParam",
+                                   erreg.load_paramdef(HERE / "paramdef" / "SpEffect.xml"))
+        except (ValueError, KeyError, AttributeError):
+            return []
+        # The paramdef ships as SpEffect.xml (param name SpEffectParam); there is no names file, so a
+        # missing one leaves the pool empty rather than raising.
+        names_path = HERE / "names" / "SpEffectParam.txt"
+        names = erreg.load_names(names_path) if names_path.exists() else {}
+        # The *Rate fields are where an SpEffect row keeps its strength.
+        rate_fields = [f.name for f in table.pd.fields if f.name.endswith("Rate")]
+        pool: list[int] = []
+        for row in table.rows:
+            # A positive rate somewhere in the row keeps real buffs and drops placeholders and
+            # zero-strength rows such as "Poison (0)".
+            if not any(isinstance(table.get(row, field), (int, float)) and table.get(row, field) > 0
+                       for field in rate_fields):
+                continue
+            name = names.get(row.id, "")
+            if name:
+                # With a names file, keep only rows whose name reads as a buff.
+                low = name.lower()
+                if not any(hint in low for hint in WEAK_EFFECT_HINTS):
+                    continue
+            # Without a names file the positive-rate filter above is the whole test.
+            pool.append(row.id)
+        return pool
 
     def _build(self, rng: random.Random) -> None:
         P = self.P
@@ -80,6 +139,12 @@ class ArmorVariants:
                     lo, hi, is_float = ranges[slot][field]
                     value = lo if hi <= lo else rng.uniform(lo, hi)
                     P.set(clone, field, round(value, 3) if is_float else int(round(value)))
+                if self.effects and self._effect_pool:
+                    # One weak effect per clone, copied into the first slot and the rest left at -1,
+                    # so a piece carries at most one buff and never stacks three.
+                    P.set(clone, EFFECT_FIELDS[0], rng.choice(self._effect_pool))
+                    for extra in EFFECT_FIELDS[1:]:
+                        P.set(clone, extra, -1)
                 ids.append(next_id)
                 # The game looks up a piece's display name by row id.  Without this entry a rerolled
                 # clone shows up as [ERROR] in the inventory even though its model is unchanged.
@@ -89,6 +154,8 @@ class ArmorVariants:
 
     def lines(self) -> list[str]:
         n = sum(len(v) for v in self.variants.values())
+        effect_note = (f", weak effects: {len(self._effect_pool)} in the pool"
+                       if self.effects and self._effect_pool else "")
         return [f"# armour variants: {n} extra rows for {len(self.variants)} pieces, "
-                f"stats: {','.join(self.groups)} (appearance fields copied unchanged)",
+                f"stats: {','.join(self.groups)} (appearance fields copied unchanged){effect_note}",
                 "# each variant is one more silhouette-free stat block the runtime may hand out"]

@@ -119,7 +119,7 @@ class Variants:
                            erreg.load_paramdef(HERE / "paramdef" / "EquipParamWeapon.xml"))
         # `Weapons` owns the moveset knowledge (which row got which animation category and, with
         # --weptype-follows, which type); reuse the instance the weapon pass already built.
-        self.wp = wp or weapons.Weapons(reg)
+        self.wp = wp if wp is not None else weapons.Weapons(reg)
         # The ceilings have to come from the table as it was before --somber-infusable added rows to
         # somber weapons: a 13-row somber weapon is still a +10 weapon.  randomize.py snapshots them
         # before the weapon pass and passes them in; a standalone run has no pass to worry about.
@@ -132,7 +132,7 @@ class Variants:
         self.gems = self._gems()
         self._class_of: dict[tuple[int, ...], int] = {}
         self.class_gems: list[tuple[int, ...]] = []
-        self.entries = self._build()
+        self.entries = self._build() if self.wp is not None else []
         self.armor = self._build_armor(armor_variants or {})
 
     # ------------------------------------------------------------ the armour

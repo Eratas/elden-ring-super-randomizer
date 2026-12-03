@@ -245,6 +245,8 @@ OPTIONS: tuple[Opt, ...] = (
     _o("armor_variant_stats", "--armor-variant-stats", kind="groups", group="gear",
        default="", items=("negation", "resistance", "poise", "weight"),
        label="Which armour stats vary", needs=("loot_variants",)),
+    _o("armor_effects", "--armor-effects", group="gear", needs=("loot_variants",),
+       label="Armour can carry a weak effect"),
     _o("rarity_labels", "--rarity-labels", group="loot", label="Rarity labels in item names"),
     _o("rarity_color_names", "--rarity-color-names", group="loot", needs=("rarity_labels",),
        label="Color the whole item name"),
@@ -768,6 +770,8 @@ def argv_from_values(values: dict) -> list[str]:
         a += ["--ash-chance", str(ash)]
     if values.get("loot_variants") and values.get("armor_variants"):
         a += ["--armor-variants", str(values["armor_variants"])]
+    if values.get("loot_variants") and values.get("armor_effects"):
+        a.append("--armor-effects")
     # The selected stats are a property of the loot-variants pass, not of the clone count, so they
     # must be emitted even while the count is blank (0 = no clones yet).  Keeping them inside the
     # count branch silently dropped a preset's choice on the dict -> argv -> dict round trip.

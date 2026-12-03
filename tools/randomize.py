@@ -723,11 +723,14 @@ def main(argv: list[str] | None = None, progress=None, quiet: bool = False) -> i
         if v["loot_variants"] and v.get("armor_variants"):
             # Cloned rows are built from the final armour stats, before the manifest is written.  The
             # weapon ceilings are still the pristine snapshot taken before the weapon pass.
-            av = armor_variants.ArmorVariants(reg, rng, v["armor_variants"], v["armor_variant_stats"])
+            av = armor_variants.ArmorVariants(reg, rng, v["armor_variants"], v["armor_variant_stats"],
+                                              effects=v.get("armor_effects", False))
             armor_variant_map = av.variants
             clone_names = av.names
             alines += [""] + av.lines()
-        if v["loot_variants"] and wp is not None:
+        # Armour rerolls its +0..+10 level on every pickup whenever loot-variants is on, even when no
+        # weapon pass ran (wp is None) and even with no stat clones.  The weapon half still needs wp.
+        if v["loot_variants"] and (wp is not None or armor_variant_map or v.get("armor_effects")):
             variants = loot_variants.Variants(
                 reg, wp, ceilings=variant_ceilings,
                 curve=v["loot_rarity"] if v["random_loot_levels"] else "common",
